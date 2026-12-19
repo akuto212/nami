@@ -14,11 +14,11 @@
 - [x] Проверка: тесты queue/EOF/error/reorder/race; live playback на Windows, без второго независимого player state.
 
 ## 2. Jellyfin, данные и sync
-- [ ] API auth/base path/device ID/token storage; typed DTO и HTTP mock tests. Только музыкальные библиотеки и scope.
-- [ ] SQLite migrations/indexes/FTS, settings, cache dirs, account isolation, data persistence. Restore queue/position на паузе.
-- [ ] Initial/paginated sync, safe reconcile/deletion, auto/start/manual, favorites/playlists CRUD, server playback reports.
-- [ ] Lyrics Jellyfin → LRCLIB, plain/sync, cache and LRC tests; artwork bounded cache. Test server changes and transient network failures.
-- [ ] Проверка: авторизация, ручное добавление/удаление на тестовом сервере, внешний like/playlist sync, отключение библиотеки, restart, 401 и partial sync; no leaked secrets.
+- [x] API auth/base path/device ID/token storage; typed DTO и HTTP mock tests. Только музыкальные библиотеки и scope.
+- [x] SQLite migrations/indexes/FTS, settings, cache dirs, account isolation, data persistence. Restore queue/position на паузе.
+- [x] Initial/paginated sync, safe reconcile/deletion, auto/start/manual, favorites/playlists CRUD, server playback reports.
+- [x] Lyrics Jellyfin → LRCLIB, plain/sync, cache and LRC tests; artwork bounded cache. Test server changes and transient network failures.
+- [x] Проверка: авторизация, ручное добавление/удаление на тестовом сервере, внешний like/playlist sync, отключение библиотеки, restart, 401 и partial sync; no leaked secrets.
 
 ## 3. UI foundation и волна
 - [ ] Официальный Slint/Winit/Skia, Inter/Lucide notices, dark/light/system/accent tokens. UI thread bridge, responsive layout, стандартные Windows decorations.
