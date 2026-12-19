@@ -209,7 +209,17 @@ def local_server():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--temporary-server", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--ui", action="store_true", help="Open the native test window and play quiet synthetic tracks")
+    parser.add_argument("--scale", choices=["1", "1.25", "1.5", "2"], default="1")
+    args = parser.parse_args()
+    if args.ui:
+        # Keep scale and test credentials out of build scripts and compiler inputs.
+        build = subprocess.run(["cargo", "test", "--locked", "--release", "-p", "audio-spike",
+                                "--lib", "--no-run", "--message-format=json-render-diagnostics"],
+                               stdout=subprocess.PIPE, check=True, encoding="utf-8")
+        executables = [item["executable"] for item in map(json.loads, build.stdout.splitlines())
+                       if item.get("executable") and item["target"]["name"] == "audio_spike"]
+        (ui_test,) = executables
     with local_server() as server:
         server.library()
         env = {k:v for k,v in os.environ.items() if not k.upper().startswith("JF_")}
@@ -217,6 +227,14 @@ if __name__ == "__main__":
                    LOCAL_TEST_PASSWORD=server.password,
                    LOCAL_TEST_DIR=str(server.tmp / "client"), NO_PROXY=HOST)
         client = server.tmp / "client"
+        if args.ui:
+            shots = TARGET / ("ui-" + args.scale)
+            shots.mkdir(exist_ok=True)
+            env.update(LOCAL_UI_SCREENSHOTS=str(shots), SLINT_SCALE_FACTOR=args.scale)
+            for attempt in range(2):
+                subprocess.run([ui_test, "gui::tests::window_with_temporary_jellyfin",
+                                "--exact", "--ignored", "--nocapture"], env=env, check=True, timeout=90)
+            raise SystemExit(0)
         cmd = ["cargo", "test", "--locked", "-p", "jellyfin-music-core", "--test",
                "local", "--", "--ignored"]
         with subprocess.Popen(cmd, env=env) as test:

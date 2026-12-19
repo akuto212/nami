@@ -76,7 +76,7 @@ impl<'a> Backend<'a> {
         Ok(())
     }
     fn insert(&mut self, key: Key, replace: Option<f64>) -> Result<()> {
-        if key.entry.track >= self.player.media().files.len() as u64 {
+        if key.entry.track >= self.player.media().limit() as u64 {
             return Err("no source".into());
         }
         let mpv = self.player.mpv();

@@ -1,0 +1,125 @@
+import { Palette } from "std-widgets.slint";
+
+export global Style {
+    in-out property <int> theme: 0;
+    in-out property <int> accent-index;
+    in-out property <bool> motion: true;
+    out property <bool> dark: theme == 0 ? Palette.color-scheme == ColorScheme.dark : theme == 1;
+    out property <color> bg: dark ? #141416 : #fafafa;
+    out property <color> surface: dark ? #1d1d20 : #eeeef0;
+    out property <color> hover: dark ? #29292d : #e4e4e7;
+    out property <color> ink: dark ? #efeff0 : #202024;
+    out property <color> muted: dark ? #9a9aa2 : #6c6c73;
+    out property <color> accent: accent-index == 1 ? (dark ? #8db4f2 : #3768ad)
+        : accent-index == 2 ? (dark ? #8cc9ad : #357b5b)
+        : accent-index == 3 ? (dark ? #e497a2 : #b84058)
+        : accent-index == 4 ? (dark ? #e4b483 : #a66226)
+        : accent-index == 5 ? (dark ? #bcbcc4 : #60606a)
+        : dark ? #b6a3ec : #7253b7;
+    out property <color> on-accent: dark ? #141416 : #fff;
+}
+
+export component Label inherits Text {
+    font-size: 14px;
+    color: Style.ink;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component Button inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> primary;
+    in property <bool> circle;
+    in property <bool> active;
+    in property <bool> show-label: false;
+    in property <bool> enabled: true;
+    in property <length> size: 18px;
+    in property <bool> subtle;
+    out property <bool> hovered: tap.has-hover;
+    out property <bool> focused: keys.has-focus;
+    in property <bool> volume-control;
+    callback adjust(int);
+    callback clicked;
+    if !root.show-label && !root.volume-control: Rectangle {
+        Tooltip { Label { text: root.label; } }
+    }
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) {root.clicked();} }
+    forward-focus: keys;
+    preferred-width: 34px;
+    preferred-height: 34px;
+    border-radius: circle ? self.height / 2 : 6px;
+    background: primary ? (tap.has-hover ? Style.accent.brighter(0.06) : Style.accent)
+        : tap.has-hover || (active && show-label) ? Style.hover : transparent;
+    border-width: keys.has-focus ? 1px : 0px;
+    border-color: primary ? Style.ink : Style.accent;
+    opacity: !enabled ? 0.4 : tap.pressed ? 0.73 : 1;
+    animate background { duration: Style.motion ? 100ms : 0ms; }
+    property <color> tint: primary ? Style.on-accent : active ? Style.accent : subtle && !tap.has-hover ? Style.muted : Style.ink;
+    if root.icon.width > 0: Image {
+        x: root.show-label ? (root.primary ? 26px : 12px) : (parent.width - self.width)/2;
+        y: (parent.height - self.height)/2;
+        width: root.size; height: root.size;
+        source: root.icon; colorize: root.tint;
+    }
+    if root.show-label: Label {
+        x: root.icon.width > 0 ? (root.primary ? 56px : 42px) : 0px;
+        width: parent.width - self.x;
+        text: root.label;
+        color: root.tint;
+        font-weight: 500;
+        horizontal-alignment: root.icon.width > 0 ? left : center;
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (root.volume-control && (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
+                root.adjust(event.text == Key.UpArrow ? 2 : -2);
+                return accept;
+            }
+            if (event.text == Key.Return || event.text == " ") { root.clicked();return accept; }
+            return reject;
+        }
+    }
+    tap := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        scroll-event(ev) => {
+            if (root.volume-control && ev.delta-y != 0px) {
+                root.adjust(ev.delta-y > 0px ? 2 : -2);
+                return accept;
+            }
+            return reject;
+        }
+        clicked => {root.clicked();}
+    }
+}
+
+export component Field inherits Rectangle {
+    in property <string> caption;
+    in property <string> hint;
+    in property <bool> secret;
+    in-out property <string> value <=> edit.text;
+    callback submitted;
+    forward-focus: edit;
+    height: 66px;
+    Label {x: 0px; y: 0px; height: 20px; font-size: 12px; font-weight: 500; text: root.caption;}
+    Rectangle {
+        y: 26px; height: 40px;
+        background: Style.surface; border-radius: 6px;
+        border-width: edit.has-focus ? 1px : 0px; border-color: Style.accent;
+        if edit.text == "": Label {x: 12px; width: parent.width - 24px; text: root.hint; color: Style.muted; }
+        edit := TextInput {
+            x: 12px; width: parent.width - 24px;
+            font-size: 14px; vertical-alignment: center; color: Style.ink;
+            selection-background-color: Style.accent; selection-foreground-color: Style.on-accent;
+            input-type: root.secret ? password : text;
+            accessible-label: root.caption;
+            single-line: true;
+            accepted => {root.submitted();}
+        }
+    }
+}

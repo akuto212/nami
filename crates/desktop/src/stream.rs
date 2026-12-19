@@ -22,12 +22,55 @@ use super::{Message, Result};
 
 pub struct Media {
     pub server: Server,
-    pub files: Vec<Original>,
+    pub files: Vec<Arc<Original>>,
+    pub catalog: Option<(
+        tokio::runtime::Handle,
+        jellyfin_music_core::storage::Database,
+    )>,
+    pub resolved: Mutex<BTreeMap<u64, Arc<Original>>>,
     pub bytes: AtomicU64,
     pub failures: Mutex<BTreeMap<u64, &'static str>>,
 }
 
 impl Media {
+    pub fn limit(&self) -> usize {
+        if self.catalog.is_some() {
+            usize::MAX
+        } else {
+            self.files.len()
+        }
+    }
+    fn resolve(&self, slot: usize, stream: u64) -> Result<Arc<Original>> {
+        let Some((runtime, db)) = &self.catalog else {
+            return Ok(self.files[slot].clone());
+        };
+        let item = runtime
+            .block_on(db.track(slot as u64))
+            .map_err(|_| "catalog unavailable")?
+            .ok_or("track unavailable")?;
+        let source = match self.server.original(&item.id, None) {
+            Ok(v) => Arc::new(v),
+            Err(e) => {
+                self.failure_for(stream, e);
+                return Err(e.into());
+            }
+        };
+        let mut sources = self.resolved.lock().map_err(|_| "source lock failed")?;
+        sources.insert(stream, source.clone());
+        while sources.len() > 4 {
+            sources.pop_first();
+        }
+        Ok(source)
+    }
+    fn failure_for(&self, stream: u64, reason: &'static str) {
+        if let Ok(mut failures) = self.failures.lock() {
+            failures.insert(stream, reason);
+            while failures.len() > 16 {
+                failures.pop_first();
+            }
+        }
+    }
+
     pub fn failure(&self, stream: u64) -> Option<&'static str> {
         self.failures.lock().ok()?.get(&stream).copied()
     }
@@ -101,6 +144,7 @@ pub fn index(uri: &str, count: usize) -> Option<usize> {
 struct Cookie {
     media: Arc<Media>,
     slot: usize,
+    source: Arc<Original>,
     stream: u64,
     cancelled: Mutex<bool>,
     wake: Condvar,
@@ -133,9 +177,11 @@ unsafe extern "C" fn open(
         // SAFETY: libmpv supplies a C string and writable info for this call.
         let ctx = unsafe { &*data.cast::<Context>() };
         let uri = unsafe { CStr::from_ptr(uri) }.to_str().ok()?;
-        let slot = index(uri, ctx.media.files.len())?;
+        let slot = index(uri, ctx.media.limit())?;
         let stream = uri.split_once("://")?.1.split_once('/')?.1.parse().ok()?;
+        let source = ctx.media.resolve(slot, stream).ok()?;
         let cookie = Arc::new(Cookie {
+            source,
             media: ctx.media.clone(),
             slot,
             stream,
@@ -185,15 +231,14 @@ unsafe extern "C" fn size(data: *mut c_void) -> i64 {
     let Some(stream) = lookup(data) else {
         return -1;
     };
-    stream.media.files[stream.slot].size() as i64
+    stream.source.size() as i64
 }
 
 unsafe extern "C" fn seek(data: *mut c_void, offset: i64) -> i64 {
     let Some(stream) = lookup(data) else {
         return -1;
     };
-    if stream.is_cancelled() || offset < 0 || offset as u64 > stream.media.files[stream.slot].size()
-    {
+    if stream.is_cancelled() || offset < 0 || offset as u64 > stream.source.size() {
         return -1;
     }
     let Ok(mut cursor) = stream.cursor.lock() else {
@@ -215,7 +260,7 @@ unsafe extern "C" fn read(data: *mut c_void, dst: *mut c_char, len: u64) -> i64 
         if stream.is_cancelled() {
             return -1;
         }
-        if pos == stream.media.files[stream.slot].size() || len == 0 {
+        if pos == stream.source.size() || len == 0 {
             return 0;
         }
         if !(cursor.start..cursor.start + cursor.valid as u64).contains(&pos) {
@@ -249,7 +294,7 @@ impl Cookie {
     }
 
     fn fetch(&self, pos: u64, buf: &mut [u8]) -> Option<usize> {
-        let file = &self.media.files[self.slot];
+        let file = &self.source;
         const RETRIES: u32 = 4;
         for attempt in 0..=RETRIES {
             if self.is_cancelled() {
@@ -278,12 +323,7 @@ impl Cookie {
                 }
                 Err(reason) => {
                     self.cancel();
-                    if let Ok(mut failures) = self.media.failures.lock() {
-                        failures.insert(self.stream, reason);
-                        while failures.len() > 16 {
-                            failures.pop_first();
-                        }
-                    }
+                    self.media.failure_for(self.stream, reason);
                     eprintln!("slot {}: {reason}", self.slot + 1);
                     break;
                 }

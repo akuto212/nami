@@ -1,0 +1,256 @@
+import { Style, Label, Button } from "style.slint";
+
+export global Playback {
+    in-out property <string> track-key;
+    in-out property <bool> loaded;
+    in-out property <bool> playing;
+    in-out property <bool> wave;
+    in-out property <bool> liked;
+    in-out property <bool> muted;
+    in-out property <bool> shuffled;
+    in-out property <int> repeat-mode;
+    in-out property <string> artist;
+    in-out property <string> title;
+    in-out property <string> codec;
+    in-out property <string> details;
+    in-out property <string> elapsed;
+    in-out property <string> duration;
+    in-out property <float> progress;
+    in-out property <float> volume;
+    in-out property <image> cover;
+    in-out property <color> ambient: transparent;
+    in-out property <bool> queue-open;
+    callback command(string,float);
+    callback toggle-queue();
+    callback show-lyrics();
+    callback show-quality();
+}
+
+component Seek inherits Rectangle {
+    in property <bool> bar;
+    height: 24px;
+    property <float> value: tap.pressed ? clamp(tap.mouse-x / self.width,0,1) : Playback.progress;
+    accessible-role: slider;
+    accessible-label: "Позиция";
+    Tooltip { Label { text: Playback.elapsed + " / " + Playback.duration; } }
+    accessible-value: Playback.elapsed;
+    forward-focus: focus;
+    Rectangle {
+        height: tap.has-hover || focus.has-focus ? 4px : 2px;
+        y: root.bar ? 0px : (parent.height - self.height)/2;
+        border-radius: 2px;
+        background: Style.muted.transparentize(0.7);
+        Rectangle {x: 0px; width: parent.width * root.value; border-radius: 2px; background: Style.accent;}
+        if tap.has-hover || focus.has-focus: Rectangle {
+            x: parent.width * root.value - 5px;
+            y: (parent.height - self.height)/2;
+            width: 10px; height: 10px; border-radius: 5px; background: Style.accent;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(ev) => {
+            if (ev.text == Key.RightArrow || ev.text == Key.LeftArrow) {
+                Playback.command("seek",clamp(root.value * 100 + (ev.text == Key.RightArrow ? 1 : -1),0,100));
+                return accept;
+            }
+            return reject;
+        }
+    }
+    tap := TouchArea {
+        y: 0px; height: root.bar ? 10px : parent.height;
+        mouse-cursor: pointer;
+        pointer-event(ev) => {
+            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
+                Playback.command("seek",clamp(self.mouse-x / self.width * 100,0,100));
+            }
+        }
+    }
+}
+
+component Controls inherits HorizontalLayout {
+    in property <bool> compact;
+    alignment: center;
+    spacing: compact ? 4px : 12px;
+    Button {
+        width: 32px; height: 32px;
+        icon: @image-url("../../../assets/lucide/shuffle.svg");
+        label: "Перемешать"; size: 16px; subtle: true;
+        active: Playback.shuffled; enabled: !Playback.wave;
+        clicked => { Playback.command("shuffle",0); }
+    }
+    Button {
+        width: 36px; height: 36px; size: 21px;
+        icon: @image-url("../../../assets/lucide/skip-back.svg");
+        label: "Предыдущий";
+        clicked => { Playback.command("prev",0); }
+    }
+    Button {
+        width: root.compact ? 38px : 52px; height: self.width;
+        primary: true; circle: true; size: root.compact ? 19px : 24px;
+        icon: Playback.playing ? @image-url("../../../assets/lucide/pause.svg") : @image-url("../../../assets/lucide/play.svg");
+        label: Playback.playing ? "Пауза" : "Воспроизвести";
+        clicked => { Playback.command("toggle",0); }
+    }
+    Button {
+        width: 36px; height: 36px; size: 21px;
+        icon: @image-url("../../../assets/lucide/skip-forward.svg");
+        label: "Следующий";
+        clicked => { Playback.command("next",0); }
+    }
+    Button {
+        width: 32px; height: 32px; size: 16px; subtle: true;
+        icon: Playback.repeat-mode == 2 ? @image-url("../../../assets/lucide/repeat-1.svg") : @image-url("../../../assets/lucide/repeat.svg");
+        active: Playback.repeat-mode != 0; label: "Повтор";
+        clicked => { Playback.command("repeat",0); }
+    }
+}
+
+component Quality inherits Rectangle {
+    width: 56px; height: 26px;
+    Label {font-size: 11px; font-weight: 500; text: Playback.codec; horizontal-alignment: center;
+        color: touch.has-hover || scope.has-focus ? Style.accent : Style.muted;}
+    accessible-role: button;
+    accessible-label: "Качество звука";
+    Tooltip { Label { text: "Качество звука"; } }
+    scope := FocusScope {
+        key-pressed(ev) => {
+            if (ev.text == Key.Return || ev.text == " ") {Playback.show-quality();return accept;}
+            return reject;
+        }
+    }
+    touch := TouchArea {mouse-cursor: pointer; clicked => {Playback.show-quality();}}
+}
+
+component Aux inherits HorizontalLayout {
+    in property <bool> compact;
+    spacing: compact ? 0px : 6px;
+    alignment: center;
+    Button {width: 32px; height: 32px; label: "Текст"; subtle: true; icon: @image-url("../../../assets/lucide/mic-vocal.svg");
+        clicked => {Playback.show-lyrics();}}
+    Button {width: 32px; height: 32px; label: "Очередь"; subtle: true; active: Playback.queue-open;
+        icon: @image-url("../../../assets/lucide/list-music.svg");
+        clicked => {Playback.toggle-queue();}}
+    volume := Rectangle {
+        width: 32px; height: 32px;
+        property <bool> open: mute.hovered || mute.focused || slider.has-hover || slider.pressed;
+        mute := Button {
+            width: 32px; height: 32px;
+            icon: Playback.muted || Playback.volume == 0 ? @image-url("../../../assets/lucide/volume-x.svg") : @image-url("../../../assets/lucide/volume-2.svg");
+            label: "Громкость"; subtle: true; volume-control: true;
+            adjust(step) => { Playback.command("volume",clamp(Playback.volume + step,0,100)); }
+            clicked => { Playback.command("mute",0); }
+        }
+        slider := TouchArea {
+            x: parent.width - self.width; y: -44px; height: 48px; width: 144px;
+            enabled: volume.open;
+            mouse-cursor: pointer;
+            moved => {if (self.pressed){Playback.command("volume",clamp((self.mouse-x - 12px)/120px * 100,0,100));}}
+            clicked => {Playback.command("volume",clamp((self.mouse-x - 12px)/120px * 100,0,100));}
+            scroll-event(ev) => {Playback.command("volume",clamp(Playback.volume + (ev.delta-y > 0px ? 2 : -2),0,100));return accept;}
+        }
+        if volume.open: Rectangle {
+            x: slider.x; y: slider.y; width: 144px; height: 40px;
+            background: Style.surface; border-radius: 8px;
+            drop-shadow-blur: 12px; drop-shadow-color: #0002;
+            Rectangle {
+                x: 12px; y: 18px; width: 120px; height: 4px;
+                border-radius: 2px; background: Style.hover;
+                Rectangle {x: 0px; width: parent.width * Playback.volume / 100; background: Style.accent; border-radius: 2px;}
+            }
+        }
+    }
+}
+
+export component Wave inherits Rectangle {
+    background: Playback.loaded ? Playback.ambient : transparent;
+    animate background {duration: Style.motion ? 350ms : 0ms;}
+    if !Playback.loaded: Button {
+        label: "Моя волна"; show-label: true; primary: true;
+        icon: @image-url("../../../assets/lucide/audio-lines.svg");
+        width: 164px; height: 52px; border-radius: 26px;
+        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        clicked => {Playback.command("wave",0);}
+    }
+    if Playback.loaded: panel := Rectangle {
+        property <length> side: clamp(root.height - 372px,96px,204px);
+        width: min(parent.width - 32px,560px);
+        height: side + 322px;
+        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        Label { y: 0px; height: 28px; horizontal-alignment: center; font-weight: 500; font-size: 14px;
+            text: "Моя волна"; color: Playback.wave ? Style.muted : Style.accent; }
+        if !Playback.wave: TouchArea {y: 0px; height: 28px; mouse-cursor: pointer; clicked => {Playback.command("wave",0);}}
+        Label {
+            y: 34px; height: 58px; text: Playback.artist; font-weight: 600;
+            font-size: clamp(root.width / 18,36px,46px); horizontal-alignment: center;
+        }
+        art := Rectangle {
+            x: (parent.width - self.width)/2; y: 108px; height: panel.side; width: self.height;
+            background: Style.surface; border-radius: 6px; clip: true;
+            if Playback.cover.width > 0: Image {source: Playback.cover; image-fit: cover;}
+            if Playback.cover.width == 0: Image {
+                width: parent.width * 0.28; height: self.width;
+                source: @image-url("../../../assets/lucide/disc-3.svg"); colorize: Style.muted;
+            }
+            hover := TouchArea {}
+            like := Button {
+                width: 34px; height: 34px; x: parent.width - 42px; y: parent.height - 42px;
+                label: Playback.liked ? "Убрать из избранного" : "В избранное";
+                active: Playback.liked;
+                background: Style.bg.transparentize(0.08);
+                icon: Playback.liked ? @image-url("../../../assets/lucide/heart-filled.svg") : @image-url("../../../assets/lucide/heart.svg");
+                opacity: hover.has-hover || self.hovered || self.focused ? 1 : 0;
+                animate opacity {duration: Style.motion ? 150ms : 0ms;}
+                clicked => { Playback.command("like",0); }
+            }
+        }
+        Label {y: art.y + art.height + 16px; height: 26px; font-size: 18px;
+            text: Playback.title; font-weight: 500; horizontal-alignment: center;}
+        Quality {y: art.y + art.height + 43px; x: (parent.width - self.width)/2;}
+        seek-line := Rectangle {
+            y: art.y + art.height + 76px; height: 24px;
+            width: min(root.width - 40px,392px); x: (parent.width - self.width)/2;
+            Label {x: 0px; width: 46px; text: Playback.elapsed; color: Style.muted; font-size: 12px;}
+            Seek {x: 48px; width: parent.width - 96px;}
+            Label {x: parent.width - 46px; width: 46px; text: Playback.duration;
+                horizontal-alignment: right; color: Style.muted; font-size: 12px;}
+        }
+        Controls {y: seek-line.y + 38px; height: 52px;}
+        Aux {y: seek-line.y + 104px; height: 34px;}
+    }
+}
+
+export component MiniBar inherits Rectangle {
+    height: 68px;
+    background: Style.surface;
+    Image { x: 16px; y: 14px; width: 40px; height: 40px; source: Playback.cover; image-fit: cover; }
+    Rectangle {
+        x: 66px; y: 15px; height: 40px; width: max(0px,(parent.width - 358px)/2);
+        Label {x: 0px; width: parent.width; y: 0px; text: Playback.title; font-weight: 500; height: 20px;}
+        Label {x: 0px; width: parent.width; text: Playback.artist; font-size: 12px; color: Style.muted; height: 18px; y: 20px;}
+    }
+    Controls {x: (parent.width - self.width)/2; width: 194px; y: 15px; height: 40px; compact: true;}
+    if root.width >= 616px: Button {
+        x: parent.width - 200px; y: 18px; width: 32px; height: 32px; label: "Избранное"; active: Playback.liked;
+        icon: Playback.liked ? @image-url("../../../assets/lucide/heart-filled.svg") : @image-url("../../../assets/lucide/heart.svg"); clicked => {Playback.command("like",0);}
+    }
+    if root.width < 616px: Button {
+        x: parent.width - 150px; y: 18px; width: 32px; height: 32px;
+        icon: @image-url("../../../assets/lucide/ellipsis.svg"); label: "Ещё";
+        clicked => {more.show();}
+    }
+    more := PopupWindow {
+        x: root.width - 254px; y: -90px; width: 232px; height: 94px;
+        Rectangle {
+            background: Style.surface; border-radius: 8px;
+            Button { x: 6px; y: 6px; width: 220px; height: 40px; show-label: true;
+                label: Playback.liked ? "Убрать из избранного" : "В избранное";
+                clicked => {more.close(); Playback.command("like",0);} }
+            Button { x: 6px; y: 48px; width: 220px; height: 40px; show-label: true;
+                label: "Качество · " + Playback.codec;
+                clicked => {more.close(); Playback.show-quality();} }
+        }
+    }
+    if root.width >= 616px: Quality {x: parent.width - 166px; y: 21px;}
+    Aux {x: parent.width - 108px; width: 96px; height: 32px; y: 18px; compact: true;}
+    Seek {y: 0px; bar: true;}
+}
