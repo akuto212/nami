@@ -9,9 +9,9 @@
 - [x] Записать воспроизводимые команды, результаты и ограничения. Замер gapless выполнен в Shared. Не начинать полноценный GUI, пока критический audio gate не пройден.
 
 ## 1. Core и устойчивый playback
-- [ ] AudioEngine adapter, single owner worker, app controller, queue IDs/generations, shuffle/repeat/wave history; tests с mock audio events.
-- [ ] Устойчивый auto-next, reorder/prefetch, seek, network recovery, no autoplay при restore, stop/shutdown. Проверка 100 быстрых операций. Сохранять статус качества отдельно от input.
-- [ ] Проверка: тесты queue/EOF/error/reorder/race; live playback на Windows, без второго независимого player state.
+- [x] AudioEngine adapter, single owner worker, app controller, queue IDs/generations, shuffle/repeat/wave history; tests с mock audio events.
+- [x] Устойчивый auto-next, reorder/prefetch, seek, network recovery, no autoplay при restore, stop/shutdown. Проверка 100 быстрых операций. Сохранять статус качества отдельно от input.
+- [x] Проверка: тесты queue/EOF/error/reorder/race; live playback на Windows, без второго независимого player state.
 
 ## 2. Jellyfin, данные и sync
 - [ ] API auth/base path/device ID/token storage; typed DTO и HTTP mock tests. Только музыкальные библиотеки и scope.
