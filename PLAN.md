@@ -21,10 +21,10 @@
 - [x] Проверка: авторизация, ручное добавление/удаление на тестовом сервере, внешний like/playlist sync, отключение библиотеки, restart, 401 и partial sync; no leaked secrets.
 
 ## 3. UI foundation и волна
-- [ ] Официальный Slint/Winit/Skia, Inter/Lucide notices, dark/light/system/accent tokens. UI thread bridge, responsive layout, стандартные Windows decorations.
-- [ ] Login/error, nav panel (push layout), A2 wave idle/playing/restore, hover/focus like, ambient derived color, real playback controls; no fake data for release.
-- [ ] Нижний плеер на остальных страницах, compact progress, format popup, volume hover, basic navigation and back; no lower player on wave. Shared state.
-- [ ] Проверка: startup wave/nav closed/paused; open nav and queue without overlay; resize/DPI/focus; theme switching; actual Jellyfin playback continuous across screens.
+- [x] Официальный Slint/Winit/Skia, Inter/Lucide notices, dark/light/system/accent tokens. UI thread bridge, responsive layout, стандартные Windows decorations.
+- [x] Login/error, nav panel (push layout), A2 wave idle/playing/restore, hover/focus like, ambient derived color, real playback controls; no fake data for release.
+- [x] Нижний плеер на остальных страницах, compact progress, format popup, volume hover, basic navigation and back; no lower player on wave. Shared state.
+- [x] Проверка: startup wave/nav closed/paused; open nav and queue without overlay; resize/DPI/focus; theme switching; actual Jellyfin playback continuous across screens.
 
 ## 4. Медиатека и действия
 - [ ] Albums/artists grid/list B1+B2; C1 album; artist details; unified tracks/favorites/playlist rows; sorting.
