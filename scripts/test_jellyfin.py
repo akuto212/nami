@@ -187,6 +187,33 @@ if __name__ == "__main__":
         env = {k:v for k,v in os.environ.items() if not k.upper().startswith("JF_")}
         env.update(LOCAL_TEST_PORT=str(server.https), LOCAL_TEST_CA=str(server.tmp / "root.pem"),
                    LOCAL_TEST_DEVICE=secrets.token_hex(16), LOCAL_TEST_PASSWORD=server.password,
-                   NO_PROXY=HOST)
-        subprocess.run(["cargo", "test", "--locked", "-p", "jellyfin-music-core", "--test",
-                        "local", "--", "--ignored"], env=env, check=True, timeout=180)
+                   LOCAL_TEST_DIR=str(server.tmp / "client"), NO_PROXY=HOST)
+        client = server.tmp / "client"
+        cmd = ["cargo", "test", "--locked", "-p", "jellyfin-music-core", "--test",
+               "local", "--", "--ignored"]
+        with subprocess.Popen(cmd, env=env) as test:
+            for marker in ("added", "removed"):
+                deadline = time.monotonic() + 180
+                while not (client / ("request-" + marker)).exists():
+                    if test.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError("local test did not reach " + marker)
+                    time.sleep(.1)
+                if marker == "added":
+                    extra = server.add_track(4)
+                    server.request("POST", "/Library/Refresh")
+                    tracks = server.wait_for(4)
+                    track = next(t["Id"] for t in tracks if t["IndexNumber"] == 1)
+                    server.request("POST", "/UserFavoriteItems/" + track)
+                    playlist = server.request("POST", "/Playlists", {
+                        "Name": "External", "Ids": [track], "MediaType": "Audio", "IsPublic": False,
+                        "UserId": server.request("GET", "/Users/Me")["Id"]})["Id"]
+                else:
+                    server.request("DELETE", "/Items/" + playlist)
+                    server.request("DELETE", "/UserFavoriteItems/" + track)
+                    extra.unlink()
+                    extra.with_suffix(".lrc").unlink()
+                    server.request("POST", "/Library/Refresh")
+                    server.wait_for(3)
+                (client / marker).touch()
+            if test.wait(timeout=120):
+                raise RuntimeError("local integration test failed")

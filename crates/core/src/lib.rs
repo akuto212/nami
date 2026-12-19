@@ -2,6 +2,8 @@
 
 pub mod app;
 pub mod queue;
+pub mod storage;
+pub mod sync;
 
 use std::{
     error::Error,
