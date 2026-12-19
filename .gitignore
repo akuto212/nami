@@ -1,0 +1,16 @@
+/target/
+__pycache__/
+**/*.pdb
+*.dll
+*.lib
+*.exe
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.flac
+*.wav
+*.sqlite*
+/local/
