@@ -253,6 +253,24 @@ impl Database {
         })
         .await
     }
+    pub async fn items(&self, keys: Vec<u64>) -> Result<Vec<(u64, Item)>> {
+        self.call(move |db| {
+            let mut query = db.prepare("SELECT payload FROM tracks WHERE key=?")?;
+            let mut out = Vec::with_capacity(keys.len());
+            for key in keys {
+                let value: Option<String> =
+                    query.query_row([key as i64], |r| r.get(0)).optional()?;
+                if let Some(value) = value {
+                    out.push((
+                        key,
+                        serde_json::from_str(&value).map_err(|_| Error::Storage)?,
+                    ));
+                }
+            }
+            Ok(out)
+        })
+        .await
+    }
     pub async fn playlists(&self, term: String) -> Result<Vec<(String, String)>> {
         self.call(move |db| {
             let mut stmt = db.prepare(

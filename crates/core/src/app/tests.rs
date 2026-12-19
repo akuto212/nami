@@ -1,6 +1,24 @@
 use super::*;
 
 #[test]
+fn live_position_and_sync_keep_the_active_generation() {
+    let mut app = loaded();
+    let key = app.active().unwrap();
+    let stale = app.prepared.unwrap();
+    app.position(key, 13.25);
+    app.reconcile(&[3].into_iter().collect()).unwrap();
+    assert_eq!(app.active(), Some(key));
+    assert_eq!(app.prepared.unwrap().entry.track, 3);
+    app.position(stale, 0.);
+    app.position(key, f64::NAN);
+    app.position(key, -1.);
+    assert_eq!(app.snapshot().position, 13.25);
+    app.event(key, Event::Disconnected).unwrap();
+    app.position(key, 0.);
+    assert_eq!(app.snapshot().position, 13.25);
+}
+
+#[test]
 fn repeat_one_assigns_a_fresh_generation_for_each_occurrence() {
     let mut app = loaded();
     app.command(Command::Repeat(Repeat::One)).unwrap();

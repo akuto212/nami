@@ -255,6 +255,10 @@ impl Original {
         self.source.size
     }
 
+    pub fn container(&self) -> Option<&str> {
+        self.source.container.as_deref()
+    }
+
     pub fn audio(&self) -> &Audio {
         self.source
             .audio()
@@ -302,6 +306,7 @@ impl PlaybackInfo {
 #[serde(rename_all = "PascalCase")]
 struct Source {
     id: String,
+    container: Option<String>,
     protocol: String,
     size: u64,
     supports_direct_play: bool,

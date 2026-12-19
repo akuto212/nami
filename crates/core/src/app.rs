@@ -130,6 +130,16 @@ impl<E: AudioEngine> Controller<E> {
     pub fn wants_play(&self) -> bool {
         self.wants_play
     }
+    pub fn position(&mut self, key: Key, seconds: f64) {
+        if self.active() == Some(key) && !self.disconnected && seconds.is_finite() && seconds >= 0.
+        {
+            self.snapshot.position = seconds;
+        }
+    }
+    pub fn reconcile(&mut self, available: &std::collections::HashSet<TrackId>) -> Result {
+        self.queue.reconcile(available, true);
+        self.prepare()
+    }
     pub fn active(&self) -> Option<Key> {
         self.snapshot.key
     }
