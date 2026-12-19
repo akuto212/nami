@@ -5,16 +5,16 @@ use std::{
 };
 
 pub type TrackId = u64;
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct EntryId(u64);
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Entry {
     pub id: EntryId,
     pub track: TrackId,
 }
 
-#[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Default, Debug, Eq, PartialEq)]
 pub enum Repeat {
     #[default]
     Off,
@@ -22,7 +22,7 @@ pub enum Repeat {
     One,
 }
 
-#[derive(Default)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
 pub struct Queue {
     current: Option<Entry>,
     history: VecDeque<Entry>,
@@ -44,6 +44,21 @@ fn mix<T>(items: &mut [T]) {
 }
 
 impl Queue {
+    pub fn reconcile(&mut self, available: &HashSet<TrackId>, keep_current: bool) {
+        self.history.retain(|e| available.contains(&e.track));
+        self.pending.retain(|e| available.contains(&e.track));
+        if let Some(pool) = self.wave.as_mut() {
+            pool.retain(|id| available.contains(id));
+            let existing: HashSet<_> = pool.iter().copied().collect();
+            for track in available.difference(&existing) {
+                pool.push(*track);
+            }
+        }
+        if !keep_current && self.current.is_some_and(|e| !available.contains(&e.track)) {
+            self.current = None;
+        }
+    }
+
     pub fn collection(tracks: impl IntoIterator<Item = TrackId>, shuffled: bool) -> Self {
         let mut q = Self::default();
         for track in tracks {

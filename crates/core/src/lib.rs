@@ -1,7 +1,10 @@
 //! Jellyfin playback and original audio transport.
 
 pub mod app;
+pub mod artwork;
+pub mod lyrics;
 pub mod queue;
+pub mod settings;
 pub mod storage;
 pub mod sync;
 
@@ -28,7 +31,7 @@ pub struct Server {
     base: Url,
     client: Client,
     auth: HeaderValue,
-    expired: AtomicBool,
+    expired: std::sync::Arc<AtomicBool>,
 }
 
 fn valid_id(id: &str) -> bool {
@@ -86,7 +89,7 @@ impl Server {
             base,
             client,
             auth,
-            expired: AtomicBool::new(false),
+            expired: Default::default(),
         })
     }
 
@@ -154,15 +157,25 @@ impl Server {
         }
         let info: PlaybackInfo = serde_json::from_reader(response.take(1024 * 1024))
             .map_err(|_| "invalid or incomplete PlaybackInfo")?;
+        let session = info.play_session_id.clone();
         let source = info.select(choice)?;
         let url = self.stream_url(item, &source.id)?;
-        Ok(Original { source, url })
+        Ok(Original {
+            owner: self.expired.clone(),
+            source,
+            url,
+            session,
+            item: item.to_owned(),
+        })
     }
 
     /// Read one bounded, validated range. Called by the demuxer, never by the
     /// thread owning the mpv context. A partial response is never published.
     pub fn read_range(&self, file: &Original, offset: u64, buf: &mut [u8]) -> Result<usize> {
-        if self.base.origin() != file.url.origin() || offset > file.size() {
+        if !std::sync::Arc::ptr_eq(&self.expired, &file.owner)
+            || self.base.origin() != file.url.origin()
+            || offset > file.size()
+        {
             return Err("invalid source or offset");
         }
         let len = (file.size() - offset).min(buf.len() as u64);
@@ -230,8 +243,11 @@ fn check_range(value: &str, start: u64, end: u64, size: u64) -> Result<()> {
 }
 
 pub struct Original {
+    owner: std::sync::Arc<AtomicBool>,
     source: Source,
     url: Url,
+    item: String,
+    session: Option<String>,
 }
 
 impl Original {
@@ -249,6 +265,7 @@ impl Original {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct PlaybackInfo {
+    play_session_id: Option<String>,
     error_code: Option<String>,
     media_sources: Vec<Source>,
 }

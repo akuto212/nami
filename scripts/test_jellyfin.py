@@ -124,19 +124,47 @@ class LocalServer:
     def library(self):
         for n in range(1, 4):
             self.add_track(n)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=purple:s=320x320",
+                        "-frames:v", "1", self.music / "Artist" / "Album" / "cover.jpg"], check=True)
         options = {"EnableRealtimeMonitor": False, "EnableLUFSScan": False,
                    "EnableInternetProviders": False, "TypeOptions": [
                        {"Type": kind, "MetadataFetchers": [], "ImageFetchers": []}
                        for kind in ("Audio", "MusicAlbum", "MusicArtist")]}
         query = urlencode(dict(name="Music", collectionType="music", paths=str(self.music),
-                               refreshLibrary="true"))
+                               refreshLibrary="false"))
         self.request("POST", "/Library/VirtualFolders?" + query, {"LibraryOptions": options})
+        self.scan()
         self.wait_for(3)
+
+    def scan(self):
+        # A concurrent startup scan can finish against the old folder list.
+        # Only the admin fixture may start a scan. Wait for a new completed run.
+        def task():
+            return next(t for t in self.request("GET", "/ScheduledTasks") if t["Key"] == "RefreshLibrary")
+        deadline = time.monotonic() + 30
+        previous = task()
+        while previous["State"] != "Idle":
+            if time.monotonic() >= deadline:
+                raise RuntimeError("previous library scan did not finish")
+            time.sleep(.2)
+            previous = task()
+        self.request("POST", "/Library/Refresh")
+        while time.monotonic() < deadline:
+            current = task()
+            status = current.get("LastExecutionResult")
+            if current["State"] == "Idle" and status and status != previous.get("LastExecutionResult"):
+                if status["Status"] != "Completed":
+                    raise RuntimeError("fixture scan failed")
+                return
+            time.sleep(.2)
+        raise RuntimeError("fixture scan did not finish")
 
     def wait_for(self, count):
         for _ in range(100):
             data = self.request("GET", "/Items?recursive=true&includeItemTypes=Audio")
-            if len(data["Items"]) == count:
+            if len(data["Items"]) == count and all(
+                    item.get("ArtistItems") and item.get("AlbumPrimaryImageTag")
+                    and item.get("Name", "").startswith("Песня ") for item in data["Items"]):
                 return data["Items"]
             time.sleep(.25)
         raise RuntimeError("local library did not reach expected size")
@@ -186,7 +214,7 @@ if __name__ == "__main__":
         server.library()
         env = {k:v for k,v in os.environ.items() if not k.upper().startswith("JF_")}
         env.update(LOCAL_TEST_PORT=str(server.https), LOCAL_TEST_CA=str(server.tmp / "root.pem"),
-                   LOCAL_TEST_DEVICE=secrets.token_hex(16), LOCAL_TEST_PASSWORD=server.password,
+                   LOCAL_TEST_PASSWORD=server.password,
                    LOCAL_TEST_DIR=str(server.tmp / "client"), NO_PROXY=HOST)
         client = server.tmp / "client"
         cmd = ["cargo", "test", "--locked", "-p", "jellyfin-music-core", "--test",
@@ -200,7 +228,7 @@ if __name__ == "__main__":
                     time.sleep(.1)
                 if marker == "added":
                     extra = server.add_track(4)
-                    server.request("POST", "/Library/Refresh")
+                    server.scan()
                     tracks = server.wait_for(4)
                     track = next(t["Id"] for t in tracks if t["IndexNumber"] == 1)
                     server.request("POST", "/UserFavoriteItems/" + track)
@@ -212,7 +240,7 @@ if __name__ == "__main__":
                     server.request("DELETE", "/UserFavoriteItems/" + track)
                     extra.unlink()
                     extra.with_suffix(".lrc").unlink()
-                    server.request("POST", "/Library/Refresh")
+                    server.scan()
                     server.wait_for(3)
                 (client / marker).touch()
             if test.wait(timeout=120):

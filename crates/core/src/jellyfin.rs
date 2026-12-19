@@ -98,6 +98,7 @@ enum Vault {
 
 #[derive(Clone)]
 pub struct Client {
+    test_root: Option<Arc<[u8]>>,
     http: reqwest::Client,
     base: Url,
     device: String,
@@ -160,6 +161,7 @@ impl Client {
                 .add_root_certificate(Certificate::from_pem(pem).map_err(|_| Error::Address)?);
         }
         Ok(Self {
+            test_root: test_root.map(Arc::from),
             http: builder.build().map_err(|_| Error::Transport)?,
             base,
             device: device.into(),
@@ -239,7 +241,7 @@ impl Client {
     }
 }
 
-async fn read(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>> {
+pub(crate) async fn read(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>> {
     match response.status().as_u16() {
         200 | 201 | 204 => {}
         401 => return Err(Error::Expired),
@@ -265,6 +267,32 @@ async fn read(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>> 
 }
 
 impl Session {
+    pub(crate) async fn primary(&self, item: &str, tag: &str, size: u32) -> Result<Vec<u8>> {
+        let px = size.to_string();
+        self.call(
+            Method::GET,
+            &["Items", guid(item)?, "Images", "Primary"],
+            &[
+                ("tag", tag),
+                ("maxWidth", &px),
+                ("maxHeight", &px),
+                ("format", "Jpg"),
+            ],
+            None,
+            8 * 1024 * 1024,
+        )
+        .await
+    }
+    pub(crate) async fn lyrics(&self, item: &str) -> Result<Vec<u8>> {
+        self.call(
+            Method::GET,
+            &["Audio", guid(item)?, "Lyrics"],
+            &[],
+            None,
+            1024 * 1024,
+        )
+        .await
+    }
     pub fn account(&self) -> &Account {
         &self.account
     }
@@ -408,6 +436,7 @@ pub struct Playlist {
     id: String,
     scope: String,
     pub title: String,
+    created: Option<tokio::time::Instant>,
 }
 impl Playlist {
     pub fn id(&self) -> &str {
@@ -490,6 +519,7 @@ impl Session {
                 return Err(Error::Protocol);
             }
             playlists.push(Playlist {
+                created: None,
                 id: guid(&item.id)?.into(),
                 scope: self.account.scope(),
                 title: item.name,
@@ -504,6 +534,7 @@ impl Session {
             .await?;
         let result: Identity = parse(&data)?;
         Ok(Playlist {
+            created: Some(tokio::time::Instant::now()),
             id: guid(&result.id)?.into(),
             scope: self.account.scope(),
             title: title.to_owned(),
@@ -528,14 +559,26 @@ impl Session {
         .await
     }
     pub async fn rename_playlist(&self, p: &Playlist, title: &str) -> Result<()> {
+        let id = self.playlist(p)?;
+        // Jellyfin 12.4 queues a metadata refresh when creating the first
+        // entry. It can overwrite a rename that immediately follows creation.
+        if let Some(created) = p.created {
+            tokio::time::sleep_until(created + Duration::from_secs(1)).await;
+        }
         self.call(
             Method::POST,
-            &["Playlists", self.playlist(p)?],
+            &["Playlists", id],
             &[],
             Some(json!({"Name":title})),
             65536,
         )
         .await?;
+        let actual: Item = self
+            .get(&["Items", id], &[("userId", self.account.user())])
+            .await?;
+        if actual.name != title || actual.kind != "Playlist" {
+            return Err(Error::Protocol);
+        }
         Ok(())
     }
     pub async fn delete_playlist(&self, p: &Playlist) -> Result<()> {
@@ -588,5 +631,128 @@ impl Session {
         )
         .await?;
         Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum Report {
+    Playing,
+    Progress {
+        paused: bool,
+        muted: bool,
+        volume: u8,
+    },
+    Stopped {
+        failed: bool,
+    },
+}
+
+impl Session {
+    /// Construct and drop this blocking reader on the audio/network side.
+    pub fn reader(&self) -> Result<crate::Server> {
+        if self.expired.load(Ordering::Acquire) {
+            return Err(Error::Expired);
+        }
+        let mut reader = crate::Server::new(
+            self.account.base(),
+            &self.token,
+            self.client.test_root.as_deref(),
+        )
+        .map_err(|_| Error::Transport)?;
+        reader.expired = self.expired.clone();
+        Ok(reader)
+    }
+    pub async fn report(
+        &self,
+        source: &crate::Original,
+        seconds: f64,
+        report: Report,
+    ) -> Result<()> {
+        if !seconds.is_finite()
+            || !(0.0..=i64::MAX as f64 / 1e7).contains(&seconds)
+            || source.url.origin() != self.client.base.origin()
+            || !Arc::ptr_eq(&source.owner, &self.expired)
+        {
+            return Err(Error::Protocol);
+        }
+        let mut body = json!({"ItemId":source.item,"MediaSourceId":source.source.id,
+            "PlaySessionId":source.session,"PositionTicks":(seconds*1e7).round() as i64});
+        let mut path = vec!["Sessions", "Playing"];
+        match report {
+            Report::Stopped { failed } => {
+                path.push("Stopped");
+                body["Failed"] = json!(failed);
+            }
+            other => {
+                body["CanSeek"] = json!(true);
+                body["PlayMethod"] = json!("DirectPlay");
+                if let Report::Progress {
+                    paused,
+                    muted,
+                    volume,
+                } = other
+                {
+                    if volume > 100 {
+                        return Err(Error::Protocol);
+                    }
+                    path.push("Progress");
+                    body["IsPaused"] = json!(paused);
+                    body["IsMuted"] = json!(muted);
+                    body["VolumeLevel"] = json!(volume);
+                }
+            }
+        }
+        let result = tokio::time::timeout(
+            Duration::from_secs(3),
+            self.call(Method::POST, &path, &[], Some(body), 65536),
+        )
+        .await
+        .map_err(|_| Error::Transport)?;
+        result.map(|_| ())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn separate_scope_for_every_server_user_path_and_device() {
+        let account = Account {
+            base: "https://example.invalid/jf".into(),
+            user: "1".repeat(32),
+            server: "a".repeat(32),
+            device: "b".repeat(32),
+        };
+        let other = account.clone();
+        let scopes = [
+            account.clone(),
+            Account {
+                base: "https://example.invalid/j".into(),
+                ..other.clone()
+            },
+            Account {
+                server: "f".repeat(32),
+                ..other.clone()
+            },
+            Account {
+                user: "c".repeat(32),
+                ..other.clone()
+            },
+            Account {
+                device: "e".repeat(32),
+                ..other
+            },
+        ];
+        let keys: std::collections::HashSet<_> = scopes.iter().map(Account::scope).collect();
+        assert_eq!(keys.len(), scopes.len());
+        let client = Client::new(account.base(), &account.device, None).unwrap();
+        let request = client
+            .request(Method::GET, &["UserViews"], Some("mocksecret"))
+            .unwrap()
+            .build()
+            .unwrap();
+        assert_eq!(request.url().path(), "/jf/UserViews");
+        assert!(request.headers()[AUTHORIZATION].is_sensitive());
+        assert!(!format!("{request:?}").contains("mocksecret"));
     }
 }

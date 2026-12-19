@@ -272,3 +272,55 @@ impl Database {
 }
 #[cfg(test)]
 mod tests;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Checkpoint {
+    pub queue: crate::queue::Queue,
+    pub position: f64,
+    pub volume: f64,
+    pub muted: bool,
+}
+impl Checkpoint {
+    pub fn restore<E: crate::app::AudioEngine>(
+        self,
+        app: &mut crate::app::Controller<E>,
+    ) -> crate::app::Result {
+        use crate::app::Command;
+        app.command(Command::Volume(self.volume))?;
+        app.command(Command::Mute(self.muted))?;
+        app.start(self.queue, self.position, false)
+    }
+}
+impl Database {
+    pub async fn checkpoint(&self, state: Checkpoint) -> Result<()> {
+        if !state.position.is_finite()
+            || state.position < 0.
+            || !(0.0..=100.0).contains(&state.volume)
+        {
+            return Err(Error::Storage);
+        }
+        self.call(move|db|{
+            let text=serde_json::to_string(&state).map_err(|_|Error::Storage)?;
+            db.execute("INSERT INTO playback VALUES(1,?) ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot WHERE playback.snapshot<>excluded.snapshot",[text])?;
+            Ok(())
+        }).await
+    }
+    pub async fn restore(&self) -> Result<Option<Checkpoint>> {
+        self.call(|db| {
+            let text: Option<String> = db
+                .query_row("SELECT snapshot FROM playback WHERE id=1", [], |row| {
+                    row.get(0)
+                })
+                .optional()?;
+            let Some(text) = text else { return Ok(None) };
+            let mut state: Checkpoint = serde_json::from_str(&text).map_err(|_| Error::Storage)?;
+            let mut stmt = db.prepare("SELECT key FROM tracks")?;
+            let available = stmt
+                .query_map([], |r| Ok(r.get::<_, i64>(0)? as u64))?
+                .collect::<rusqlite::Result<_>>()?;
+            state.queue.reconcile(&available, false);
+            Ok(state.queue.current().map(|_| state))
+        })
+        .await
+    }
+}

@@ -1,5 +1,6 @@
 //! The harness supplies a disposable local server and a private test CA.
 use jellyfin_music_core::jellyfin::{Client, Error};
+use jellyfin_music_core::{queue::Queue, settings::Paths, storage::Checkpoint};
 use jellyfin_music_core::{storage::Database, sync::Synchronizer};
 use std::env;
 
@@ -15,16 +16,23 @@ fn isolated_account() {
         .build()
         .unwrap();
     rt.block_on(async {
+        let dir = std::path::PathBuf::from(env::var_os("LOCAL_TEST_DIR").unwrap());
+        let paths = Paths::under(dir.clone()).unwrap();
+        let mut settings = paths.load().unwrap();
+        paths.save(&settings).unwrap();
+        assert_eq!(settings.device, paths.load().unwrap().device);
         let client = Client::new(
             &format!("https://127.0.0.1:{port}"),
-            &env::var("LOCAL_TEST_DEVICE").unwrap(),
+            &settings.device,
             Some(&ca),
         )
         .unwrap();
         let session = client.login("fixture", &password).await.unwrap();
         let account = session.account().clone();
-        let dir = std::path::PathBuf::from(env::var_os("LOCAL_TEST_DIR").unwrap());
-        let db = Database::open(dir.clone(), &account).await.unwrap();
+        settings.account = Some(account.clone());
+        paths.save(&settings).unwrap();
+        assert!(paths.load().unwrap().account.as_ref() == Some(&account));
+        let db = Database::open(paths.data.clone(), &account).await.unwrap();
         let sync = Synchronizer::start(db.clone(), session.clone(), None).unwrap();
         sync.wait(1).await.unwrap();
         assert_eq!(db.search("песн".into(), 20).await.unwrap().len(), 3);
@@ -62,6 +70,63 @@ fn isolated_account() {
         let end = session.tracks(&views[0].id, 2, 2).await.unwrap();
         assert_eq!(end.items.len(), 1);
         let first = &page.items[0].id;
+        let album = page.items[0].album_id.as_deref().unwrap();
+        let tag = page.items[0].album_primary_image_tag.as_deref().unwrap();
+        let artwork =
+            jellyfin_music_core::artwork::Artwork::new(&paths, db.clone(), session.clone())
+                .unwrap();
+        let image = artwork.get(album, tag, 64).await.unwrap();
+        assert_eq!(image.dimensions(), (64, 64));
+        assert!(std::sync::Arc::ptr_eq(
+            &image,
+            &artwork.get(album, tag, 64).await.unwrap()
+        ));
+        drop(artwork);
+        let reader_session = session.clone();
+        let id = first.clone();
+        let source = tokio::task::spawn_blocking(move || {
+            let reader = reader_session.reader().unwrap();
+            let source = reader.original(&id, None).unwrap();
+            let mut buf = [0; 4096];
+            reader.read_range(&source, 0, &mut buf).unwrap();
+            assert_eq!(&buf[..4], b"fLaC");
+            source
+        })
+        .await
+        .unwrap();
+        use jellyfin_music_core::jellyfin::Report;
+        session.report(&source, 0., Report::Playing).await.unwrap();
+        session
+            .report(
+                &source,
+                1.,
+                Report::Progress {
+                    paused: false,
+                    muted: false,
+                    volume: 5,
+                },
+            )
+            .await
+            .unwrap();
+        session
+            .report(&source, 1., Report::Stopped { failed: false })
+            .await
+            .unwrap();
+        let key = db
+            .search("песня".into(), 20)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|t| &t.id == first)
+            .unwrap()
+            .key;
+        let sheet = jellyfin_music_core::lyrics::load(&db, &session, key)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(sheet.source, jellyfin_music_core::lyrics::Source::Jellyfin);
+        assert_eq!(sheet.lines[0].ms, Some(500));
+        assert_eq!(sheet.at(2000), Some(1));
         let second = &page.items[1].id;
         assert_ne!(first, &end.items[0].id);
         session.favorite(first, true).await.unwrap();
@@ -106,9 +171,24 @@ fn isolated_account() {
         session.delete_playlist(&playlist).await.unwrap();
         sync.wait(sync.refresh()).await.unwrap();
         drop(sync);
+        let queue = Queue::wave(db.wave_ids().await.unwrap());
+        let current = queue.current();
+        db.checkpoint(Checkpoint {
+            queue,
+            position: 1.75,
+            volume: 15.,
+            muted: true,
+        })
+        .await
+        .unwrap();
         db.close().await.unwrap();
-        let reopened = Database::open(dir, &account).await.unwrap();
+        let reopened = Database::open(paths.data.clone(), &account).await.unwrap();
         assert_eq!(reopened.wave_ids().await.unwrap().len(), 3);
+        let state = reopened.restore().await.unwrap().unwrap();
+        assert_eq!(state.queue.current(), current);
+        assert_eq!(state.position, 1.75);
+        assert_eq!(state.volume, 15.);
+        assert!(state.muted && state.queue.is_wave());
         reopened.close().await.unwrap();
         session.save().await.unwrap();
         let restored = client.restore(account.clone()).await.unwrap();
@@ -117,6 +197,10 @@ fn isolated_account() {
             restored.libraries().await.unwrap().len()
         );
         restored.logout().await.unwrap();
+        paths.forget(&mut settings).unwrap();
+        assert!(paths.load().unwrap().account.is_none());
+        assert!(!paths.data.join(account.scope()).exists());
+        assert!(!paths.cache.join(account.scope()).exists());
         assert!(matches!(client.restore(account).await, Err(Error::Vault)));
         assert!(matches!(session.libraries().await, Err(Error::Expired)));
     });

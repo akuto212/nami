@@ -53,3 +53,36 @@ fn reject_future_schema() {
     db.pragma_update(None, "user_version", 999).unwrap();
     assert!(migrate(&db).is_err());
 }
+
+#[test]
+fn restored_checkpoint_loads_muted_on_pause() {
+    use crate::{
+        app::{Action, AudioEngine, Controller},
+        queue::Queue,
+    };
+    struct Capture(Vec<Action>);
+    impl AudioEngine for Capture {
+        fn apply(&mut self, action: Action) -> crate::app::Result {
+            self.0.push(action);
+            Ok(())
+        }
+    }
+    let mut app = Controller::new(Capture(Vec::new()));
+    let checkpoint = Checkpoint {
+        queue: Queue::collection([1, 2], false),
+        position: 30.,
+        volume: 42.,
+        muted: true,
+    };
+    checkpoint.restore(&mut app).unwrap();
+    let key = app.active().unwrap();
+    assert_eq!(
+        app.engine().0,
+        vec![
+            Action::Volume(42.),
+            Action::Mute(true),
+            Action::Load(key, 30., true)
+        ]
+    );
+    assert!(!app.wants_play());
+}
