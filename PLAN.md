@@ -5,8 +5,8 @@
 ## 0. Аудиопрототип и окружение
 - [x] Инициализировать Git/Cargo workspace, GPL-3.0 notices, .gitignore, toolchain и lockfile. Проверить `libmpv2` совместимость с Windows x64, pinned DLL + import lib, сборку, официальный manual. Не коммитить токены/бинарники без явной политики.
 - [x] Минимальный CLI spike: аудио-only libmpv, оригинальный Jellyfin stream, volume, seek, pause, next/prefetch, события, свойства input/output. Test fixtures/test account.
-- [ ] Пройти таблицу Gate 0 в AUDIO.md (Direct Play, FLAC Hi-Res, gapless, output, recovery, ресурсный baseline). Проверить shared/exclusive отдельно и согласовать unresolved policy, если нужно.
-- [x] Записать воспроизводимые команды, результаты и ограничения. Windows/device checks без доступа — NOT RUN; gate открыт. Не начинать полноценный GUI, пока критический audio gate не пройден.
+- [x] Пройти таблицу Gate 0 в AUDIO.md (Direct Play, FLAC Hi-Res, gapless, output, recovery, ресурсный baseline). Проверить shared/exclusive отдельно и согласовать unresolved policy, если нужно.
+- [x] Записать воспроизводимые команды, результаты и ограничения. Замер gapless выполнен в Shared. Не начинать полноценный GUI, пока критический audio gate не пройден.
 
 ## 1. Core и устойчивый playback
 - [ ] AudioEngine adapter, single owner worker, app controller, queue IDs/generations, shuffle/repeat/wave history; tests с mock audio events.

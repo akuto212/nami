@@ -30,6 +30,21 @@ Get-ChildItem .\target\fixtures\*.flac | Get-FileHash -Algorithm SHA256
 
 При повторной генерации хеши восьми файлов совпали. Полное декодирование всех файлов с `ffmpeg -xerror -i <файл> -af astats=reset=0 -f null -` подтвердило число кадров и пики от −33,984 до −33,979 dBFS. В контрольных сравнениях удаление первого кадра B и вставка кадра тишины перед B по отдельности изменили хеш. Эти проверки подтверждают целостность исходников. Результаты отдельных проверок Direct Play и WASAPI приведены в [STATUS.md](../STATUS.md).
 
+## Измерение на стенде Windows 11 с WASAPI Shared
+
+Для теста нужен собранный release-прототип. В Developer PowerShell x64 с SDK 10.0.26100 и Python 3.14 выполните
+
+```powershell
+python -m pip install --only-binary=:all: --no-deps --target target/analysis numpy==2.4.3
+cl /nologo /EHsc /std:c++17 /O2 /W4 /WX scripts\gapless_loopback.cpp /Fotarget\loopback.obj /Fetarget\loopback.exe mmdevapi.lib ole32.lib
+python -B scripts/test_gapless.py
+python -B scripts/test_gapless.py --loopback
+```
+
+[NumPy 2.4.3](https://pypi.org/project/numpy/2.4.3/) (BSD-3-Clause) нужен только для анализа. Без флага проверяются искусственный сдвиг на −1, +1 и +480 кадров, тишина и повтор фрагмента. Флаг включает два прогона по 30 с через локальный HTTPS. Сначала играет единый FLAC, потом та же последовательность в двух FLAC. [WASAPI process loopback](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) ограничен процессом прототипа и его дочерними процессами. Микрофон не используется. Захват остаётся в памяти, прерывание потока данных во время измерения считается ошибкой.
+
+Стерео 48 кГц float. Проверяются позиции окон по обоим каналам относительно программного эталона и контрольного прогона. Для сравнения формы используется единый FLAC через тот же тракт с общим выравниванием и усилением для обеих сторон стыка. В пределах ±100 мс максимальное отношение RMS ошибки к RMS эталона в скользящем окне 2 мс должно быть меньше 0,35. Для тайминга допускается только нулевой сдвиг. Измерение не охватывает физический выход устройства или Exclusive.
+
 ## Как измерить переход через Jellyfin
 
 1. Начните независимый непрерывный захват в PCM до старта A. В shared используйте [WASAPI loopback](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) при отсутствии других звуков. В exclusive нужен независимый цифровой захват, например через S/PDIF с синхронизацией от источника. Укажите точку захвата, устройство, режим, частоты, громкость и состояние DSP.
