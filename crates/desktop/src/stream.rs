@@ -8,7 +8,7 @@ use std::{
     ptr,
     sync::{
         Arc, Condvar, Mutex,
-        atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicU64, AtomicUsize, Ordering},
         mpsc::SyncSender,
     },
     time::Duration,
@@ -24,12 +24,12 @@ pub struct Media {
     pub server: Server,
     pub files: Vec<Original>,
     pub bytes: AtomicU64,
-    pub failed_slots: AtomicU8,
+    pub failures: Mutex<BTreeMap<u64, &'static str>>,
 }
 
 impl Media {
-    pub fn failed(&self, slot: usize) -> bool {
-        self.failed_slots.load(Ordering::Acquire) & (1 << slot) != 0
+    pub fn failure(&self, stream: u64) -> Option<&'static str> {
+        self.failures.lock().ok()?.get(&stream).copied()
     }
 }
 
@@ -91,13 +91,17 @@ unsafe extern "C" fn wakeup(data: *mut c_void) {
 }
 
 pub fn index(uri: &str, count: usize) -> Option<usize> {
-    let n = uri.strip_prefix("jfprobe://")?.parse::<usize>().ok()?;
+    let path = uri.strip_prefix("jfprobe://")?;
+    let (slot, generation) = path.split_once('/')?;
+    generation.parse::<u64>().ok()?;
+    let n = slot.parse::<usize>().ok()?;
     (n < count).then_some(n)
 }
 
 struct Cookie {
     media: Arc<Media>,
     slot: usize,
+    stream: u64,
     cancelled: Mutex<bool>,
     wake: Condvar,
     cursor: Mutex<Cursor>,
@@ -130,12 +134,11 @@ unsafe extern "C" fn open(
         let ctx = unsafe { &*data.cast::<Context>() };
         let uri = unsafe { CStr::from_ptr(uri) }.to_str().ok()?;
         let slot = index(uri, ctx.media.files.len())?;
-        ctx.media
-            .failed_slots
-            .fetch_and(!(1 << slot), Ordering::Release);
+        let stream = uri.split_once("://")?.1.split_once('/')?.1.parse().ok()?;
         let cookie = Arc::new(Cookie {
             media: ctx.media.clone(),
             slot,
+            stream,
             cancelled: Mutex::new(false),
             wake: Condvar::new(),
             cursor: Mutex::new(Cursor {
@@ -275,9 +278,12 @@ impl Cookie {
                 }
                 Err(reason) => {
                     self.cancel();
-                    self.media
-                        .failed_slots
-                        .fetch_or(1 << self.slot, Ordering::Release);
+                    if let Ok(mut failures) = self.media.failures.lock() {
+                        failures.insert(self.stream, reason);
+                        while failures.len() > 16 {
+                            failures.pop_first();
+                        }
+                    }
                     eprintln!("slot {}: {reason}", self.slot + 1);
                     break;
                 }

@@ -112,6 +112,9 @@ impl Queue {
         }
         entry.id
     }
+    pub(crate) fn clear_pending(&mut self) {
+        self.pending.clear();
+    }
     pub fn remove(&mut self, id: EntryId) -> bool {
         let Some(i) = self.pending.iter().position(|e| e.id == id) else {
             return false;

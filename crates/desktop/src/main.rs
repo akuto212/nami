@@ -1,3 +1,4 @@
+mod engine;
 mod native;
 mod stream;
 
@@ -12,8 +13,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use engine::{Backend, Notice};
 use jellyfin_music_core::Server;
-use libmpv2::{Format, Mpv, events::Event, mpv_end_file_reason};
+use jellyfin_music_core::{
+    app::{Command as Control, Controller, Event, State},
+    queue::{Queue, Repeat},
+};
+use libmpv2::{Format, Mpv};
 use sha2::{Digest, Sha256};
 use stream::{Media, Player};
 
@@ -135,7 +141,7 @@ fn media() -> Result<Media> {
         server,
         files,
         bytes: 0.into(),
-        failed_slots: 0.into(),
+        failures: Default::default(),
     })
 }
 
@@ -161,6 +167,8 @@ fn check_stream(media: Media) -> Result<()> {
 
 #[derive(Debug, PartialEq)]
 enum Command {
+    Core(Control),
+    Move(usize, usize),
     Load(usize),
     Prefetch(usize),
     Clear,
@@ -186,19 +194,34 @@ fn parse(input: &str, count: usize) -> Result<Command> {
     let mut words = input.split_whitespace();
     let cmd = words.next();
     let arg = words.next();
+    if cmd == Some("move") {
+        let position = |word: Option<&str>| {
+            word.and_then(|v| v.parse::<usize>().ok())
+                .and_then(|v| v.checked_sub(1))
+                .ok_or("invalid position")
+        };
+        let from = position(arg)?;
+        let to = position(words.next())?;
+        if words.next().is_some() {
+            return Err("unexpected arguments".into());
+        }
+        return Ok(Command::Move(from, to));
+    }
     if words.next().is_some() {
         return Err("unexpected arguments".into());
     }
     use Command::*;
     Ok(match (cmd, arg) {
-        (Some(c @ ("load" | "prefetch")), Some(n)) => {
+        (Some(c @ ("load" | "prefetch" | "enqueue")), Some(n)) => {
             let slot = n
                 .parse::<usize>()
                 .ok()
                 .filter(|n| (1..=count).contains(n))
                 .ok_or("invalid slot")?
                 - 1;
-            if c == "load" {
+            if c == "enqueue" {
+                Core(Control::Enqueue(slot as u64, false))
+            } else if c == "load" {
                 Load(slot)
             } else {
                 Prefetch(slot)
@@ -216,6 +239,10 @@ fn parse(input: &str, count: usize) -> Result<Command> {
                 Volume(value)
             }
         }
+        (Some("repeat"), Some("one")) => Core(Control::Repeat(Repeat::One)),
+        (Some("repeat"), Some("all")) => Core(Control::Repeat(Repeat::All)),
+        (Some("repeat"), Some("off")) => Core(Control::Repeat(Repeat::Off)),
+        (Some("shuffle"), Some(mode @ ("on" | "off"))) => Core(Control::Shuffle(mode == "on")),
         (Some("clear"), None) => Clear,
         (Some("play"), None) => Play,
         (Some("pause"), None) => Pause,
@@ -270,29 +297,6 @@ fn status(player: &Player) {
     println!();
 }
 
-fn execute(player: &Player, cmd: Command) -> Result<()> {
-    let mpv = player.mpv();
-    match cmd {
-        Command::Load(i) => mpv.command("loadfile", &[&format!("jfprobe://{i}"), "replace"])?,
-        Command::Prefetch(i) => {
-            mpv.command("playlist-clear", &[])?;
-            mpv.command("loadfile", &[&format!("jfprobe://{i}"), "append"])?;
-        }
-        Command::Clear => mpv.command("playlist-clear", &[])?,
-        Command::Play => mpv.set_property("pause", "no")?,
-        Command::Pause => mpv.set_property("pause", "yes")?,
-        Command::Seek(n) => mpv.command("seek", &[&n.to_string(), "absolute-percent+exact"])?,
-        Command::Next => mpv.command("playlist-next", &["weak"])?,
-        Command::Prev => mpv.command("playlist-prev", &["weak"])?,
-        Command::Volume(v) => mpv.set_property("volume", v)?,
-        Command::Mute => mpv.set_property("mute", "yes")?,
-        Command::Unmute => mpv.set_property("mute", "no")?,
-        Command::Stop => mpv.command("stop", &[])?,
-        Command::Status | Command::Quit => status(player),
-    }
-    Ok(())
-}
-
 fn read_input(tx: SyncSender<Message>) {
     for line in io::stdin().lock().lines().map_while(|line| line.ok()) {
         let quit = line.trim() == "quit";
@@ -303,7 +307,36 @@ fn read_input(tx: SyncSender<Message>) {
     let _ = tx.send(Message::Input("quit".into()));
 }
 
+fn dispatch(app: &mut Controller<Backend<'_>>, cmd: Command) -> Result<()> {
+    let control = match cmd {
+        Command::Load(i) => {
+            return Ok(app.start(Queue::collection([i as u64], false), 0., app.wants_play())?);
+        }
+        Command::Prefetch(i) => Control::ReplaceUpcoming(Some(i as u64)),
+        Command::Clear => Control::ReplaceUpcoming(None),
+        Command::Play => Control::Play,
+        Command::Pause => Control::Pause,
+        Command::Seek(n) => Control::Seek(n),
+        Command::Next => Control::Next,
+        Command::Prev => Control::Previous,
+        Command::Volume(n) => Control::Volume(n),
+        Command::Mute => Control::Mute(true),
+        Command::Unmute => Control::Mute(false),
+        Command::Stop => Control::Stop,
+        Command::Quit => Control::Shutdown,
+        Command::Status => return Ok(()),
+        Command::Core(command) => command,
+        Command::Move(from, to) => {
+            let item = app.queue().upcoming().nth(from).ok_or("no upcoming item")?;
+            Control::Reorder(item.id, to)
+        }
+    };
+    Ok(app.command(control)?)
+}
+
 fn playback(output: Output) -> Result<()> {
+    // Resolve probe inputs before creating the audio owner. Range I/O runs on
+    // stream callbacks, never on this serial command/event worker.
     let media = media()?;
     if output == Output::DecodeOnly && media.files.len() != 1 {
         return Err("--check-decode requires a single item".into());
@@ -312,134 +345,169 @@ fn playback(output: Output) -> Result<()> {
     let player = Player::new(open_mpv(output)?, media, tx.clone())?;
     let mpv = player.mpv();
     let decode = output == Output::DecodeOnly;
+    let mut app = Controller::new(Backend::new(&player));
     if decode {
         println!("decode only, null output, no device test");
     } else {
         println!("requested WASAPI exclusive={}", output == Output::Exclusive);
-        // The probe can play real recordings. Start quietly, independent of OS volume.
-        execute(&player, Command::Volume(5.0))?;
+        app.command(Control::Volume(5.))?;
         thread::spawn(move || read_input(tx));
     }
-    for (i, name) in ["pause", "paused-for-cache", "idle-active"]
-        .iter()
-        .enumerate()
-    {
+    let observed = ["pause", "paused-for-cache", "idle-active"];
+    for (i, name) in observed.iter().enumerate() {
         mpv.observe_property(name, Format::String, i as u64)?;
     }
-    // The Gate 0 harness owns the checkpoint. Scope this start position to
-    // the first load only, never to prefetch or subsequent tracks.
-    if !decode && let Ok(value) = env::var("JF_RESUME_SECONDS") {
-        let seconds = value
-            .parse::<f64>()
-            .ok()
-            .filter(|s| s.is_finite() && *s >= 0.0)
-            .ok_or("invalid restore position")?;
-        mpv.command(
-            "loadfile",
-            &[
-                "jfprobe://0",
-                "replace",
-                "-1",
-                &format!("start={seconds:.6}"),
-            ],
-        )?;
+    let resume = if decode {
+        0.
     } else {
-        execute(&player, Command::Load(0))?;
-    }
+        env::var("JF_RESUME_SECONDS")
+            .ok()
+            .map(|n| n.parse::<f64>())
+            .transpose()?
+            .unwrap_or(0.)
+    };
+    app.start(Queue::collection([0], false), resume, false)?;
     let deadline = Instant::now() + Duration::from_secs(60);
-    let mut seeks = [10.0, 50.0, 90.0].into_iter();
-    let mut expected = 0.0;
-    let mut active = None;
+    let mut seeks = [10., 50., 90.].into_iter();
+    let mut expected = 0.;
+    let mut started = None;
+    let mut retry = None;
+    let mut backoff = 1;
     loop {
         let message = if decode {
-            let remaining = deadline
-                .checked_duration_since(Instant::now())
-                .ok_or("decode timeout")?;
-            rx.recv_timeout(remaining)?
+            rx.recv_timeout(
+                deadline
+                    .checked_duration_since(Instant::now())
+                    .ok_or("decode timeout")?,
+            )?
+        } else if let Some((at, key)) = retry {
+            if app.state() != State::Recovering || app.active() != Some(key) {
+                retry = None;
+                continue;
+            }
+            let at: Instant = at;
+            match rx.recv_timeout(at.saturating_duration_since(Instant::now())) {
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    retry = None;
+                    app.retry(key)?;
+                    continue;
+                }
+                other => other?,
+            }
         } else {
             rx.recv()?
         };
-        while let Some(event) = mpv.wait_event(0.0) {
-            match event.map_err(|error| match error {
-                libmpv2::Error::Raw(libmpv2::mpv_error::AoInitFailed) => {
-                    "audio device rejected the requested WASAPI configuration".to_owned()
+        while let Some(notice) = app.engine().poll()? {
+            match notice {
+                Notice::Start(id) => {
+                    started = Some(id);
+                    println!("start-file");
                 }
-                other => format!("mpv event failed: {other}"),
-            })? {
-                Event::StartFile => println!("start-file"),
-                Event::FileLoaded => {
-                    active = stream::index(&prop(mpv, "path"), player.media().files.len());
-                    println!("file-loaded");
-                }
-                Event::Seek => println!("seek"),
-                Event::AudioReconfig => println!("audio-reconfig"),
-                Event::LogMessage {
-                    prefix: "ao/wasapi",
-                    text,
-                    ..
-                } if text.starts_with("Accepted as ") => {
-                    if text.trim_end().ends_with("(shared)") {
-                        println!("wasapi-accepted=shared");
-                    } else if text.trim_end().ends_with("(exclusive)") {
-                        println!("wasapi-accepted=exclusive");
+                Notice::Restart => {
+                    let Some(binding) = started.and_then(|id| app.engine().lookup(id)) else {
+                        continue;
+                    };
+                    if app.active() != Some(binding.key) {
+                        continue;
                     }
-                }
-                Event::PlaybackRestart => {
+                    let snapshot = app.engine().snapshot();
+                    app.observe(binding.key, snapshot);
+                    app.event(binding.key, Event::Ready)?;
                     print!("restart ");
                     status(&player);
                     if decode {
-                        if player.media().failed(0) {
+                        if player.media().failure(binding.stream).is_some() {
                             return Err("original stream failed".into());
                         }
                         let time = mpv.get_property::<f64>("time-pos")?;
                         let duration = mpv.get_property::<f64>("duration")?;
-                        if (time - expected * duration / 100.0).abs() > 0.25 {
+                        if (time - expected * duration / 100.).abs() > 0.25 {
                             return Err("unexpected seek position".into());
                         }
                         if let Some(percent) = seeks.next() {
                             expected = percent;
-                            execute(&player, Command::Seek(percent))?;
+                            app.command(Control::Seek(percent))?;
                         } else {
                             return Ok(());
                         }
                     }
                 }
-                Event::PropertyChange { name, .. } => println!("{name}={}", prop(mpv, name)),
-                Event::EndFile(reason) => {
-                    // The demuxer can turn a failed read into EOF. Only the
-                    // active item counts here, not a discarded prefetch.
-                    if reason == mpv_end_file_reason::Eof
-                        && active.is_some_and(|slot| player.media().failed(slot))
+                Notice::Property(index) => {
+                    let name = observed[index];
+                    let value = prop(mpv, name);
+                    println!("{name}={value}");
+                    if name == "paused-for-cache"
+                        && let Some(binding) = started.and_then(|id| app.engine().lookup(id))
+                        && app.active() == Some(binding.key)
                     {
-                        return Err("original stream interrupted before EOF".into());
-                    }
-                    active = None;
-                    println!(
-                        "end-file {}",
-                        match reason {
-                            mpv_end_file_reason::Eof => "eof",
-                            mpv_end_file_reason::Stop => "stop/replace",
-                            mpv_end_file_reason::Quit => "quit",
-                            _ => return Err("mpv playback failed".into()),
+                        if value == "yes" && mpv.get_property::<f64>("time-pos").is_ok() {
+                            let snapshot = app.engine().snapshot();
+                            app.observe(binding.key, snapshot);
                         }
-                    );
+                        app.event(binding.key, Event::Buffering(value == "yes"))?;
+                    }
+                }
+                Notice::End(id, reason) => {
+                    if started == Some(id) {
+                        started = None
+                    }
+                    let Some(binding) = app.engine().lookup(id) else {
+                        continue;
+                    };
+                    if app.active() != Some(binding.key) {
+                        continue;
+                    }
+                    let failure = player.media().failure(binding.stream);
                     if decode {
                         return Err("unexpected end during seek check".into());
                     }
+                    if failure == Some(jellyfin_music_core::INTERRUPTED) {
+                        app.event(binding.key, Event::Disconnected)?;
+                        retry = Some((Instant::now() + Duration::from_secs(backoff), binding.key));
+                        backoff = (backoff * 2).min(30);
+                        println!("recovering position={}", app.snapshot().position);
+                    } else if failure.is_some() || reason == libmpv2::mpv_end_file_reason::Error {
+                        app.event(binding.key, Event::Failed)?;
+                        let reason = failure.unwrap_or("MPV playback failed");
+                        if player.media().server.expired() {
+                            return Err(reason.into());
+                        }
+                        eprintln!("playback failed: {reason}");
+                    } else if reason == libmpv2::mpv_end_file_reason::Eof {
+                        backoff = 1;
+                        app.event(binding.key, Event::Eof)?;
+                        println!("end-file eof");
+                    }
                 }
-                Event::QueueOverflow => return Err("mpv event queue overflow".into()),
-                Event::Shutdown => return Err("unexpected mpv shutdown".into()),
-                _ => {}
+                Notice::Other => {}
             }
         }
         if let Message::Input(line) = message {
             match parse(&line, player.media().files.len()) {
                 Ok(Command::Quit) => {
                     status(&player);
+                    app.command(Control::Shutdown)?;
                     return Ok(());
                 }
+                Ok(Command::Status) => {
+                    if let Some(binding) = started.and_then(|id| app.engine().lookup(id))
+                        && mpv.get_property::<f64>("time-pos").is_ok()
+                    {
+                        let snapshot = app.engine().snapshot();
+                        app.observe(binding.key, snapshot);
+                    }
+                    status(&player);
+                    let snap = app.snapshot();
+                    println!(
+                        "controller={:?} position={} input={} output={}",
+                        snap.state,
+                        snap.position,
+                        number(snap.source.rate),
+                        number(snap.output.rate)
+                    );
+                }
                 Ok(cmd) => {
-                    if let Err(error) = execute(&player, cmd) {
+                    if let Err(error) = dispatch(&mut app, cmd) {
                         eprintln!("command rejected: {error}");
                     }
                 }
@@ -448,7 +516,6 @@ fn playback(output: Output) -> Result<()> {
         }
     }
 }
-
 fn main() -> Result<()> {
     let mut args = env::args().skip(1);
     let mode = args.next();
@@ -503,10 +570,10 @@ mod tests {
 
     #[test]
     fn rejects_unknown_protocol_targets() {
-        assert_eq!(stream::index("jfprobe://0", 1), Some(0));
+        assert_eq!(stream::index("jfprobe://0/1", 1), Some(0));
         for target in [
             "https://example.invalid",
-            "jfprobe://1",
+            "jfprobe://1/2",
             "jfprobe://0/other",
             "jfprobe://-1",
         ] {

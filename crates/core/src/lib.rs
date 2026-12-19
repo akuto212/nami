@@ -1,5 +1,6 @@
 //! Jellyfin playback and original audio transport.
 
+pub mod app;
 pub mod queue;
 
 use std::{
@@ -40,6 +41,9 @@ fn valid_id(id: &str) -> bool {
 }
 
 impl Server {
+    pub fn expired(&self) -> bool {
+        self.expired.load(Ordering::Acquire)
+    }
     pub fn new(base: &str, token: &str, ca_pem: Option<&[u8]>) -> Result<Self> {
         let base = Url::parse(base).map_err(|_| "invalid server address")?;
         if base.scheme() != "https"
