@@ -105,3 +105,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 [Закреплённые версии и исходники](docs/stack.md) для Tokio 1.54.2 (MIT, Copyright (c) Tokio Contributors), rusqlite 0.44.0 (MIT, Copyright (c) 2014 The rusqlite developers), keyring-core 1.1.0 и windows-native-keyring-store 1.1.0 (MIT OR Apache-2.0). Для идентификатора устройства используется [getrandom 0.2.17](https://docs.rs/crate/getrandom/0.2.17/source/Cargo.toml) (MIT OR Apache-2.0). Встроенная SQLite поставляется через libsqlite3-sys 0.41.0. Отдельный [сервер для тестов](docs/local-jellyfin.md) не входит в поставку.
 Для настроек добавлен toml 1.2.3, для JPEG, PNG и WebP — image 0.25.10. Обе зависимости под MIT OR Apache-2.0. Ссылки на их исходники указаны в [таблице стека](docs/stack.md).
+
+## Этап 3
+
+- [Slint и slint-build 1.18.1](docs/stack.md) используются по GPL-3.0-only. Официальные пакеты из crates.io, Winit, Skia, без локальных подмен. Точные версии транзитивных зависимостей приведены в [Cargo.lock](Cargo.lock).
+- [Inter 4.1](https://github.com/rsms/inter/releases/tag/v4.1), Regular, Medium и SemiBold встроены без изменений. [SIL Open Font License 1.1 и copyright](assets/Inter-OFL.txt). Архив проверяет [prepare-ui.ps1](scripts/prepare-ui.ps1).
+- [Lucide](https://github.com/lucide-icons/lucide/tree/800d7ece06c5849706e449a2de95437cdc769bf8/icons), ревизия `800d7ece06c5849706e449a2de95437cdc769bf8`. [Уведомления ISC и MIT](assets/lucide/LICENSE). Варианты play, pause, skip-back, skip-forward и heart-filled используют заливку currentColor.
+- Включить уведомления о шрифтах и иконках в поставку. Полная ведомость транзитивных лицензий и исходников дистрибутива относится к этапу 6.

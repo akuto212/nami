@@ -1,6 +1,6 @@
-# Проверка зависимостей будущих этапов
+# Проверка зависимостей
 
-19 декабря 2026 г. Windows x64 MSVC, rustc и Cargo 1.94.0, edition 2024, resolver 3. Во временном workspace Cargo подобрал версии с учётом заявленных требований к Rust. Сборка интерфейса и проверка платформенных API остаются открытыми. В основной [Cargo.lock](../Cargo.lock) входят только зависимости аудиопрототипа.
+19 декабря 2026 г. Windows x64 MSVC, rustc и Cargo 1.94.0, edition 2024, resolver 3. Во временном workspace Cargo подобрал версии с учётом заявленных требований к Rust. Это исходная проверка этапа 0. Фактическое дерево приложения закреплено в [Cargo.lock](../Cargo.lock), результаты последующих сборок приведены в [STATUS.md](../STATUS.md).
 
 ## Проверенный набор
 
@@ -35,6 +35,8 @@ cargo generate-lockfile --manifest-path target/stack/Cargo.toml
 cargo metadata --manifest-path target/stack/Cargo.toml --locked --offline --no-deps --format-version 1
 ```
 
-Обе команды прошли. Из 591 пакета реестра в пробном lockfile 458 декларируют MSRV до 1.94.0 включительно, 133 не указали MSRV. Эти числа охватывают все платформы. При подключении каждого пакета проверить фактическое дерево features и сборку целевой платформы. Нативную Skia не скачивали.
+Обе команды прошли. Из 591 пакета реестра в пробном lockfile 458 декларируют MSRV до 1.94.0 включительно, 133 не указали MSRV. Эти числа охватывают все платформы. При подключении каждого пакета проверить фактическое дерево features и сборку целевой платформы. На этом пробном шаге нативную Skia не скачивали.
 
 **Референс.** [yamusic-rs 1.2.1, GPL-3.0-only](https://github.com/SpolzerMod/yamusic-rs/blob/d12d1c7d1ebe0c4cd3d1cb555e521e3bf3d9c3a6/Cargo.toml#L1-L25), ревизия `d12d1c7d1ebe0c4cd3d1cb555e521e3bf3d9c3a6`, использует Rust 1.95, Slint 1.19 и [три формата изображений в core](https://github.com/SpolzerMod/yamusic-rs/blob/d12d1c7d1ebe0c4cd3d1cb555e521e3bf3d9c3a6/crates/core/Cargo.toml#L21-L25). В пробный набор не переносились [локальные подмены i-slint-core и i-slint-compiler](https://github.com/SpolzerMod/yamusic-rs/blob/d12d1c7d1ebe0c4cd3d1cb555e521e3bf3d9c3a6/Cargo.toml#L77-L82), нестабильные features и прямая зависимость от skia-safe.
+
+На этапе 3 подключены официальные slint и slint-build 1.18.1, Winit и Skia. Для компоновки и навигации изучены [Manet](https://tilosoftware.io/manet/) и файлы [wave, playerbar, app и widgets в yamusic-rs](https://github.com/SpolzerMod/yamusic-rs/tree/d12d1c7d1ebe0c4cd3d1cb555e521e3bf3d9c3a6/ui). Реализация собственная, декорации окна системные. Источники и лицензии шрифта и SVG указаны в [уведомлениях](../THIRD_PARTY_NOTICES.md).
