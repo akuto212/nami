@@ -54,12 +54,21 @@ def scenario(tmp, ctx, action):
             send("prefetch 2\nplay")
             expect("paused-for-cache=yes")
             paused = status()
-            stopped = float(paused["time-pos"])
-            if not 0 < stopped < 2.5:
+            initial = float(paused["time-pos"])
+            if not 0 < initial < 2.5 or paused["paused-for-cache"] != "yes":
                 raise RuntimeError("expected buffered media before stall")
+            # MPV can report starvation while WASAPI still drains the tail.
+            # Bound that tail separately, then require a stationary clock.
+            time.sleep(.15)
+            stopped = float(status()["time-pos"])
+            if not -.001 <= stopped - initial <= .1:
+                raise RuntimeError(f"unexpected audio tail {initial} to {stopped}")
             time.sleep(0.25)
-            if abs(float(status()["time-pos"]) - stopped) > 0.05:
-                raise RuntimeError("position advanced during outage")
+            stalled = status()
+            if (abs(float(stalled["time-pos"]) - stopped) > .005
+                    or stalled["paused-for-cache"] != "yes"
+                    or stalled["received"] != paused["received"]):
+                raise RuntimeError(f"unstable stall {stopped} to {stalled['time-pos']}")
             if action == "resume":
                 online.set()
                 expect("paused-for-cache=no")
@@ -80,14 +89,34 @@ def scenario(tmp, ctx, action):
                     raise RuntimeError("session revoked but transport retried")
                 print("PASS revoked session, no retry after 401")
                 return
-            elif action == "offline":
-                expect("Error:")
-                if not proc.wait(timeout=6):
-                    raise RuntimeError("exhausted retries returned success")
+            elif action in ("offline", "pause-retry", "next-retry"):
+                lost = float(expect("recovering position=").split("=")[1])
+                if abs(lost - stopped) > .1:
+                    raise RuntimeError(f"checkpoint at {lost}, last position {stopped}")
                 if sum(item == ITEM and start >= 2**21 for item, start, _ in server.reads) != 5:
                     raise RuntimeError("unexpected retry count")
-                print("PASS bounded outage, no normal EOF")
-                return
+                before = sum(item == ITEM for item, _, _ in server.reads)
+                if action != "offline":
+                    send(action.split("-")[0])
+                online.set()
+                if action == "offline":
+                    expect("restart slot=1 ")
+                    time.sleep(.4)
+                    resumed = status()
+                    if resumed["pause"] != "no" or not .1 < float(resumed["time-pos"]) - stopped < 1:
+                        raise RuntimeError("wrong position after reopening")
+                else:
+                    time.sleep(1.4)
+                    if sum(item == ITEM for item, _, _ in server.reads) != before:
+                        raise RuntimeError("stale recovery request")
+                    if action == "next-retry":
+                        expect("restart slot=2 ")
+                    else:
+                        send("play")
+                        expect("restart slot=1 ")
+                        if abs(float(status()["time-pos"]) - stopped) > .3:
+                            raise RuntimeError("resume lost position")
+                print(f"PASS {action} after bounded range retries, checkpoint {lost:.3f}")
             elif action == "pause":
                 send("pause")
                 expect("pause=yes")
@@ -136,5 +165,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=TARGET) as folder:
         root = Path(folder)
         tls = test_context(root)
-        for action in ("resume", "pause", "next", "stop", "offline", "revoked"):
+        for action in ("resume", "pause", "next", "stop", "offline", "pause-retry", "next-retry", "revoked"):
             scenario(root, tls, action)
