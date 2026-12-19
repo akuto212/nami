@@ -1,0 +1,16 @@
+[package]
+name = "audio-spike"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jellyfin-music-core = { path = "../core" }
+libmpv2 = { version = "=7.0.1", default-features = false }
+libmpv2-sys = "=4.0.1"
+
+[target.'cfg(windows)'.dependencies]
+sha2 = "=0.10.9"
+windows-sys = { version = "=0.61.2", features = ["Win32_System_LibraryLoader"] }
