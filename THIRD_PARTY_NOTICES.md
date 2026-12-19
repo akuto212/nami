@@ -100,3 +100,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
+
+## Этап 2
+
+[Закреплённые версии и исходники](docs/stack.md) для Tokio 1.54.2 (MIT, Copyright (c) Tokio Contributors), rusqlite 0.44.0 (MIT, Copyright (c) 2014 The rusqlite developers), keyring-core 1.1.0 и windows-native-keyring-store 1.1.0 (MIT OR Apache-2.0). Для идентификатора устройства используется [getrandom 0.2.17](https://docs.rs/crate/getrandom/0.2.17/source/Cargo.toml) (MIT OR Apache-2.0). Встроенная SQLite поставляется через libsqlite3-sys 0.41.0. Отдельный [сервер для тестов](docs/local-jellyfin.md) не входит в поставку.

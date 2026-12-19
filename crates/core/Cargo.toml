@@ -10,3 +10,11 @@ publish.workspace = true
 reqwest = { version = "=0.12.28", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.157"
+sha2 = "=0.10.9"
+getrandom = "=0.2.17"
+tokio = { version = "=1.54.2", default-features = false, features = ["rt-multi-thread", "sync", "time"] }
+rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring-core = { version = "=1.1.0", default-features = false }
+windows-native-keyring-store = { version = "=1.1.0", default-features = false }

@@ -40,21 +40,27 @@ fn valid_id(id: &str) -> bool {
         })
 }
 
+pub mod jellyfin;
+fn checked_base(base: &str) -> Result<Url> {
+    let base = Url::parse(base).map_err(|_| "invalid server address")?;
+    if base.scheme() != "https"
+        || base.host().is_none()
+        || !base.username().is_empty()
+        || base.password().is_some()
+        || base.query().is_some()
+        || base.fragment().is_some()
+    {
+        return Err("expected HTTPS base path without credentials, query or fragment");
+    }
+    Ok(base)
+}
+
 impl Server {
     pub fn expired(&self) -> bool {
         self.expired.load(Ordering::Acquire)
     }
     pub fn new(base: &str, token: &str, ca_pem: Option<&[u8]>) -> Result<Self> {
-        let base = Url::parse(base).map_err(|_| "invalid server address")?;
-        if base.scheme() != "https"
-            || base.host().is_none()
-            || !base.username().is_empty()
-            || base.password().is_some()
-            || base.query().is_some()
-            || base.fragment().is_some()
-        {
-            return Err("expected HTTPS base path without credentials, query or fragment");
-        }
+        let base = checked_base(base)?;
         if token.is_empty()
             || !token
                 .bytes()
