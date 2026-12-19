@@ -1,4 +1,6 @@
-//! HTTPS transport for the stage 0 audio probe.
+//! Jellyfin playback and original audio transport.
+
+pub mod queue;
 
 use std::{
     error::Error,
