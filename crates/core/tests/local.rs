@@ -168,6 +168,17 @@ fn isolated_account() {
         );
         session.remove_entry(&playlist, entry).await.unwrap();
         assert_eq!(session.entries(&playlist, 0).await.unwrap().items.len(), 1);
+        // Jellyfin 12.4 assigns the same entry identifier to both occurrences.
+        // Verify that the client can detect the ambiguous edit without issuing it.
+        session.add_to_playlist(&playlist, first).await.unwrap();
+        sync.wait(sync.refresh()).await.unwrap();
+        let duplicates = session.entries(&playlist, 0).await.unwrap().items;
+        assert_eq!(duplicates.len(), 2);
+        let id = duplicates[0].playlist_item_id.clone().unwrap();
+        assert_eq!(
+            db.unique_entry(playlist.id().to_owned(), id).await.unwrap(),
+            duplicates[0].playlist_item_id != duplicates[1].playlist_item_id
+        );
         session.delete_playlist(&playlist).await.unwrap();
         sync.wait(sync.refresh()).await.unwrap();
         drop(sync);

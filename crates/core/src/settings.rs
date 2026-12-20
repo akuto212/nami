@@ -37,7 +37,7 @@ pub enum Section {
     Queue,
 }
 
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(default)]
 pub struct Settings {
     pub device: String,

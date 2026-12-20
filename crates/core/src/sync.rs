@@ -21,6 +21,7 @@ pub struct Synchronizer {
     requests: watch::Sender<Request>,
     status: watch::Receiver<Status>,
     worker: JoinHandle<()>,
+    libraries: watch::Receiver<Vec<(String, String)>>,
 }
 impl Synchronizer {
     pub fn start(db: Database, session: Session, enabled: Option<HashSet<String>>) -> Result<Self> {
@@ -32,11 +33,12 @@ impl Synchronizer {
             enabled,
         });
         let (tx, status) = watch::channel(Status::Running(1));
+        let (available, libraries) = watch::channel(Vec::new());
         let worker = tokio::spawn(async move {
             loop {
                 let request = rx.borrow_and_update().clone();
                 tx.send_replace(Status::Running(request.revision));
-                let result = reconcile(&db, &session, &request, rx.clone()).await;
+                let result = reconcile(&db, &session, &request, rx.clone(), &available).await;
                 tx.send_replace(Status::Finished(request.revision, result));
                 if result == Err(Error::Expired) {
                     break;
@@ -50,7 +52,11 @@ impl Synchronizer {
             requests,
             status,
             worker,
+            libraries,
         })
+    }
+    pub fn libraries(&self) -> Vec<(String, String)> {
+        self.libraries.borrow().clone()
     }
     pub fn status(&self) -> watch::Receiver<Status> {
         self.status.clone()
@@ -105,8 +111,16 @@ async fn reconcile(
     session: &Session,
     request: &Request,
     rx: watch::Receiver<Request>,
+    available: &watch::Sender<Vec<(String, String)>>,
 ) -> Result<()> {
     let views = session.libraries().await?;
+    current(&rx)?;
+    available.send_replace(
+        views
+            .iter()
+            .map(|v| (v.id.clone(), v.name.clone()))
+            .collect(),
+    );
     let mut libraries = Vec::new();
     db.call(|db| Catalog::new(db).begin()).await?;
     for library in views {

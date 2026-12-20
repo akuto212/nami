@@ -20,6 +20,7 @@ pub struct Query {
     pub term: String,
     pub descending: bool,
 }
+#[derive(Clone)]
 pub struct Card {
     pub id: String,
     pub title: String,
@@ -190,6 +191,35 @@ impl Query {
     }
 }
 impl Database {
+    /// Some Jellyfin versions reuse the track ID across repeated entries.
+    pub async fn unique_entry(&self, playlist: String, entry: String) -> Result<bool> {
+        self.call(move |db| {
+            Ok(db.query_row(
+                "SELECT count(*)=1 FROM playlist_entries WHERE playlist=? AND entry=?",
+                (playlist, entry),
+                |r| r.get(0),
+            )?)
+        })
+        .await
+    }
+    /// Reordering is expressed in server positions, including any entries
+    /// outside the current music-library selection.
+    pub async fn adjacent_position(
+        &self,
+        playlist: String,
+        entry: String,
+        down: bool,
+    ) -> Result<usize> {
+        self.call(move|db|{
+            let sql=if down {
+                "SELECT min(position) FROM playlist_entries WHERE playlist=?1 AND position>(SELECT position FROM playlist_entries WHERE playlist=?1 AND entry=?2)"
+            }else{
+                "SELECT max(position) FROM playlist_entries WHERE playlist=?1 AND position<(SELECT position FROM playlist_entries WHERE playlist=?1 AND entry=?2)"
+            };
+            let pos:Option<i64>=db.query_row(sql,(playlist,entry),|r|r.get(0))?;
+            pos.map(|v|v as usize).ok_or(Error::Missing)
+        }).await
+    }
     pub async fn count(&self, q: Query) -> Result<usize> {
         self.call(move |db| q.count_in(db)).await
     }

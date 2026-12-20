@@ -11,7 +11,7 @@
 | [slint 1.18.1](https://github.com/slint-ui/slint/blob/372cf0ee5577c3dfec309a45e7b778ba4e81b734/api/rs/slint/Cargo.toml) | `compat-1-18`, `backend-winit`, `renderer-skia`, `accessibility`, `raw-window-handle-06` | GPL-3.0-only |
 | [slint-build 1.18.1](https://github.com/slint-ui/slint/blob/372cf0ee5577c3dfec309a45e7b778ba4e81b734/api/rs/build/Cargo.toml) (build) | `compat-1-18` | GPL-3.0-only |
 | [tokio 1.54.2](https://github.com/tokio-rs/tokio/blob/6eb667dfcfb290b906e40949bb2eccf27a6212fc/tokio/Cargo.toml) | `rt-multi-thread`, `sync`, `time` | MIT |
-| [rusqlite 0.44.0](https://github.com/rusqlite/rusqlite/blob/2bf39cdd95c32d5eb83dd98acda531ac9acbd1b4/Cargo.toml) | `bundled` | MIT |
+| [rusqlite 0.44.0](https://github.com/rusqlite/rusqlite/blob/2bf39cdd95c32d5eb83dd98acda531ac9acbd1b4/Cargo.toml) | `bundled`, `collation` | MIT |
 | [image 0.25.10](https://github.com/image-rs/image/blob/76e57184f22772dad1138e96954e57945406b15e/Cargo.toml) | `jpeg`, `png`, `webp` | MIT OR Apache-2.0 |
 | [toml 1.2.3+spec-1.1.0](https://github.com/toml-rs/toml/blob/23bd8f1290ba88362568a322c21725986a67d37e/crates/toml/Cargo.toml) | `std`, `serde`, `parse`, `display` | MIT OR Apache-2.0 |
 | [tracing 0.1.45](https://github.com/tokio-rs/tracing/blob/d7c901a60ce5a4f4875c4952d14c9d32ca71a71c/tracing/Cargo.toml) | `std` | MIT |

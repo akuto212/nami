@@ -109,6 +109,13 @@ pub struct Session {
     account: Account,
     token: Arc<str>,
     expired: Arc<AtomicBool>,
+    playback: Arc<tokio::sync::Mutex<PlaybackWrites>>,
+}
+
+#[derive(Default)]
+struct PlaybackWrites {
+    current: Option<String>,
+    favorite: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -230,6 +237,7 @@ impl Client {
             account,
             token: secret.into(),
             expired: Arc::default(),
+            playback: Arc::default(),
         })
     }
     pub async fn restore(&self, account: Account) -> Result<Session> {
@@ -482,7 +490,46 @@ impl Session {
         }
         Ok(page)
     }
+    /// Fetch user state and image tags for the visible album/artist IDs in one request.
+    pub async fn details(&self, ids: &[String]) -> Result<Vec<Item>> {
+        if ids.is_empty() || ids.len() > 100 || ids.iter().any(|id| !valid_id(id)) {
+            return Err(Error::Protocol);
+        }
+        let page: Page = self
+            .get(
+                &["Items"],
+                &[
+                    ("userId", self.account.user()),
+                    ("ids", &ids.join(",")),
+                    ("enableImages", "true"),
+                    ("enableUserData", "true"),
+                    ("limit", &ids.len().to_string()),
+                ],
+            )
+            .await?;
+        if page.items.len() > ids.len() || page.items.iter().any(|i| !ids.contains(&i.id)) {
+            return Err(Error::Protocol);
+        }
+        Ok(page.items)
+    }
     pub async fn favorite(&self, item: &str, on: bool) -> Result<()> {
+        let mut writes = self.playback.lock().await;
+        self.set_favorite(item, on).await?;
+        if writes.current.as_deref() == Some(item) {
+            writes.favorite = Some(on);
+        }
+        Ok(())
+    }
+    async fn read_favorite(&self, id: &str) -> Result<bool> {
+        let dto: Item = self
+            .get(&["Items", guid(id)?], &[("userId", self.account.user())])
+            .await?;
+        if dto.id != id || dto.kind != "Audio" {
+            return Err(Error::Protocol);
+        }
+        Ok(dto.user_data.ok_or(Error::Protocol)?.is_favorite)
+    }
+    async fn set_favorite(&self, item: &str, on: bool) -> Result<()> {
         let data = self
             .call(
                 if on { Method::POST } else { Method::DELETE },
@@ -526,6 +573,20 @@ impl Session {
             });
         }
         Ok((playlists, page.total_record_count))
+    }
+    pub async fn playlist_details(&self, id: &str) -> Result<Playlist> {
+        let item: Item = self
+            .get(&["Items", guid(id)?], &[("userId", self.account.user())])
+            .await?;
+        if item.kind != "Playlist" || item.id != id {
+            return Err(Error::Denied);
+        }
+        Ok(Playlist {
+            created: None,
+            id: item.id,
+            scope: self.account.scope(),
+            title: item.name,
+        })
     }
     pub async fn create_playlist(&self, title: &str, first: &str) -> Result<Playlist> {
         let body = json!({"Name":title,"Ids":[guid(first)?],"UserId":self.account.user(),"MediaType":"Audio","IsPublic":false});
@@ -675,6 +736,31 @@ impl Session {
         {
             return Err(Error::Protocol);
         }
+        // Jellyfin 12.4 reuses FullNowPlayingItem, including its initial
+        // UserData. A progress/stop report can undo a later favorite change.
+        // Serialize the two mutations and stop protecting the local edit as
+        // soon as another client has changed it before a report.
+        let mut writes = self.playback.lock().await;
+        if matches!(report, Report::Playing) {
+            writes.current = Some(source.item.clone());
+            writes.favorite = None;
+        }
+        let desired = writes
+            .favorite
+            .filter(|_| writes.current.as_ref() == Some(&source.item));
+        let preserve = if let Some(value) = desired {
+            match self.read_favorite(&source.item).await {
+                Ok(actual) if actual == value => Some(value),
+                Ok(_) => {
+                    writes.favorite = None;
+                    None
+                }
+                Err(Error::Expired) => return Err(Error::Expired),
+                Err(_) => None,
+            }
+        } else {
+            None
+        };
         let mut body = json!({"ItemId":source.item,"MediaSourceId":source.source.id,
             "PlaySessionId":source.session,"PositionTicks":(seconds*1e7).round() as i64});
         let mut path = vec!["Sessions", "Playing"];
@@ -708,7 +794,16 @@ impl Session {
         )
         .await
         .map_err(|_| Error::Transport)?;
-        result.map(|_| ())
+        if matches!(report, Report::Stopped { .. }) {
+            *writes = PlaybackWrites::default();
+        }
+        result?;
+        if let Some(value) = preserve
+            && self.read_favorite(&source.item).await? != value
+        {
+            self.set_favorite(&source.item, value).await?;
+        }
+        Ok(())
     }
 }
 
