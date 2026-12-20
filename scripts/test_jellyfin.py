@@ -251,8 +251,11 @@ if __name__ == "__main__":
     parser.add_argument("--temporary-server", action="store_true", required=True)
     parser.add_argument("--ui", action="store_true", help="Open the native test window and play quiet synthetic tracks")
     parser.add_argument("--ui-debug", action="store_true", help="Use the debug test build with --ui")
+    parser.add_argument("--portable", type=Path, help="Test a local package directory's native runtime with --ui")
     parser.add_argument("--scale", choices=["1", "1.25", "1.5", "2"], default="1")
     args = parser.parse_args()
+    if args.portable and (not args.ui or args.ui_debug):
+        parser.error("--portable requires --ui in release mode")
     if args.ui:
         # Keep scale and test credentials out of build scripts and compiler inputs.
         build = subprocess.run(["cargo", "test", "--locked", "--profile", "dev" if args.ui_debug else "release", "-p", "audio-spike",
@@ -269,6 +272,11 @@ if __name__ == "__main__":
                    LOCAL_TEST_DIR=str(server.tmp / "client"), NO_PROXY=HOST)
         client = server.tmp / "client"
         if args.ui:
+            if args.portable:
+                from test_portable import extract_checked
+                app = extract_checked(args.portable, server.tmp / "Проверка сборки")
+                ui_test = shutil.copy2(ui_test, app)
+                env["PATH"] = str(server.tmp)
             shots = TARGET / ("ui-" + args.scale)
             shots.mkdir(exist_ok=True)
             env.update(LOCAL_UI_SCREENSHOTS=str(shots), SLINT_SCALE_FACTOR=args.scale)

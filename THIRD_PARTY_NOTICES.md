@@ -1,6 +1,6 @@
-# Сторонние компоненты аудиопрототипа
+# Сторонние компоненты Jellyfin Music Client
 
-Этап 0, Windows x64 MSVC. Для кода [audio-spike](crates/desktop/Cargo.toml) и [jellyfin-music-core](crates/core/Cargo.toml) выбрана [GPL-3.0-only](LICENSE). У сторонних компонентов сохраняются собственные условия. **Проверка комплекта для распространения EXE и DLL ещё не завершена.**
+Windows x64 MSVC. Для кода [audio-spike](crates/desktop/Cargo.toml) и [jellyfin-music-core](crates/core/Cargo.toml) выбрана [GPL-3.0-only](LICENSE). У сторонних компонентов сохраняются собственные условия. **Проверка комплекта для распространения EXE и DLL ещё не завершена.** В переносимой сборке относительные ссылки на документацию, исходники и ресурсы относятся к каталогу `project` в отдельном архиве исходников.
 
 ## Прямые зависимости Rust
 
@@ -111,7 +111,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - [Slint и slint-build 1.18.1](docs/stack.md) используются по GPL-3.0-only. Официальные пакеты из crates.io, Winit, Skia, без локальных подмен. Точные версии транзитивных зависимостей приведены в [Cargo.lock](Cargo.lock).
 - [Inter 4.1](https://github.com/rsms/inter/releases/tag/v4.1), Regular, Medium и SemiBold встроены без изменений. [SIL Open Font License 1.1 и copyright](assets/Inter-OFL.txt). Архив проверяет [prepare-ui.ps1](scripts/prepare-ui.ps1).
 - [Lucide](https://github.com/lucide-icons/lucide/tree/800d7ece06c5849706e449a2de95437cdc769bf8/icons), ревизия `800d7ece06c5849706e449a2de95437cdc769bf8`. [Уведомления ISC и MIT](assets/lucide/LICENSE). Варианты play, pause, skip-back, skip-forward и heart-filled используют заливку currentColor.
-- Включить уведомления о шрифтах и иконках в поставку. Полная ведомость транзитивных лицензий и исходников дистрибутива относится к этапу 6.
+- Уведомления о шрифтах и иконках включены в папку `licenses` переносимой сборки.
 
 ## Этап 5. Windows
 
@@ -119,3 +119,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - [raw-window-handle 0.6.2](https://crates.io/crates/raw-window-handle/0.6.2) · MIT OR Apache-2.0 OR Zlib · Copyright (c) 2019 Osspial (MIT).
 
 Для обоих пакетов применён приведённый выше текст MIT. Функциональность Media_Control входит только в тестовую сборку.
+
+## Этап 6. Локальный комплект Windows x64
+
+- `licenses/rust.json` содержит версии, репозитории, выражения лицензий, ссылки на тексты и SHA-256 для 352 пакетов активного дерева Cargo с зависимостями сборки. Файлы `.crate` в каталоге `registry` архива исходников сверены с Cargo.lock. Некоторые пакеты участвуют только в компиляции. Скачать дополнительные тексты и исходники можно по [закреплённым адресам](scripts/portable-inputs.json). Копия манифеста включена в `licenses`.
+- Официальный [Vulkan Runtime LunarG](https://vulkan.lunarg.com/sdk/home) 1.4.370.0, x64, файл `vulkan-1.dll`. Лицензии MIT и Apache-2.0, атрибуции Khronos, LunarG, Valve и других участников приведены в `licenses/VulkanRT-License.txt`. Исходники Vulkan-Loader v1.4.370 в `upstream`. [Руководство загрузчика](https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderApplicationInterface.md).
+- Microsoft Visual C++ 2022 CRT 14.44.35112 x64, `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`. Файлы Microsoft из `VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CRT` скопированы без изменений. Хеши закреплены в [упаковщике](scripts/package_windows.py). Условия поставки нужно проверить по лицензии установленного инструментария и [списку Microsoft](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution).
+- В `upstream` входят архивы mpv, FFmpeg, mpv-winbuild-cmake, Skia и Vulkan-Loader. В `fonts` сохранён исходный архив Inter. Библиотеки Skia сверяются с бинарным архивом rust-skia. Тексты лицензий Skia, mpv и FFmpeg лежат в `licenses/upstream`.
+
+Перед публикацией сопоставить бинарные зависимости с точными исходниками, локальными патчами, скриптами, параметрами сборки и уведомлениями, включая вложенные зависимости Skia и статически связанные библиотеки [libmpv и FFmpeg](docs/native-mpv.md). Проверить доступность полного Corresponding Source по [GPLv3, раздел 6](https://www.gnu.org/licenses/gpl-3.0.html#section6). Наличие архивов основных проектов само по себе этого не подтверждает.

@@ -1,0 +1,66 @@
+{
+  "accesskit.txt": {
+    "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    "url": "https://raw.githubusercontent.com/AccessKit/accesskit/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-APACHE"
+  },
+  "accesskit_winit.txt": {
+    "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    "url": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-APACHE"
+  },
+  "clipboard-win.txt": {
+    "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+    "url": "https://raw.githubusercontent.com/DoumanAsh/clipboard-win/a71229f8eab05000491982a0e6b4b3e66b3e0c6c/LICENSE"
+  },
+  "ffmpeg.tar.gz": {
+    "sha256": "521849f1aebd1ef21940c011b23a87ce9ff81ec8fcdb576dc21eb832e472fe53",
+    "url": "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/a08586ab61540afbf523538f6896af8969a22483"
+  },
+  "lyon_geom.txt": {
+    "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+    "url": "https://raw.githubusercontent.com/nical/lyon/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-MIT"
+  },
+  "lyon_path.txt": {
+    "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+    "url": "https://raw.githubusercontent.com/nical/lyon/56219c95c658d4f39de7b190d98e57d5773ba241/LICENSE-MIT"
+  },
+  "mpv.tar.gz": {
+    "sha256": "9800478bc34bc075f986cbac1578ed494c28c26ef4608907f60469d3d33302ef",
+    "url": "https://codeload.github.com/mpv-player/mpv/tar.gz/afd386480c27e8556e9fdef503a9ca82ab754d4f"
+  },
+  "profiling.txt": {
+    "sha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
+    "url": "https://raw.githubusercontent.com/aclysma/profiling/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT"
+  },
+  "rspolib.txt": {
+    "sha256": "4fe9b5fce8fd028261959d039d19ef66182be088ab48ffa97dbeaef7b35e39c3",
+    "url": "https://raw.githubusercontent.com/mondeja/rspolib/8170d99ebad29d894712ccb3dc6d0be2198d3055/LICENSE"
+  },
+  "skia-binaries.tar.gz": {
+    "sha256": "a19adbcb3c8e9d691ce4e9350fcc3e3ce066a0793263d5358185efbceae46f30",
+    "url": "https://github.com/rust-skia/skia-binaries/releases/download/0.153.3/skia-binaries-b7f043e0b1e2a850e702-x86_64-pc-windows-msvc-d3d-ganesh-gl-jpegd-jpege-pdf.tar.gz"
+  },
+  "skia-safe.txt": {
+    "sha256": "4b33ed5b329a3a79eb1243fd91373c68b0ae0b9df7503bfc50d0c5253adf1b9a",
+    "url": "https://raw.githubusercontent.com/rust-skia/rust-skia/b7f043e0b1e2a850e702245de811f01df1f6b0ff/LICENSE"
+  },
+  "skia.tar.gz": {
+    "sha256": "30c8b51a0a32fae63562c303bdc91605519a9598951422610e3fb8685b3c4f6f",
+    "url": "https://codeload.github.com/rust-skia/skia/tar.gz/m153-0.101.2"
+  },
+  "taffy.txt": {
+    "sha256": "a7083ef3dd41a65eeb2162c2c091b0082e2724fb4c6ed029b363c7840d244ecd",
+    "url": "https://raw.githubusercontent.com/DioxusLabs/taffy/639f0acdd20f914f847abffbeaa903d66cae4882/LICENSE.md"
+  },
+  "vulkan-loader.tar.gz": {
+    "sha256": "10450ebbc1a06dca207be7db6dae0e5a8b1c499a21bb0e26407b48e01ce550c5",
+    "url": "https://codeload.github.com/KhronosGroup/Vulkan-Loader/tar.gz/refs/tags/v1.4.370"
+  },
+  "vulkan-runtime-1.4.370.0.zip": {
+    "sha256": "c6da9e9a9cd77302e93fa4d1c5e1bbe7587abad80108d5dbebebe0d9ee9dd82f",
+    "url": "https://sdk.lunarg.com/sdk/download/1.4.370.0/windows/vulkan-runtime-components.zip"
+  },
+  "winbuild.tar.gz": {
+    "sha256": "19a47c6a1bc99342771f142ed3f57d1b3d0fd7c07331fab4c66f63a22bce617f",
+    "url": "https://codeload.github.com/shinchiro/mpv-winbuild-cmake/tar.gz/75033c1e5b207aee88d0c44a5839331ba64dfb5d"
+  }
+}
