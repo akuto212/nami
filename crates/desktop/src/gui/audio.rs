@@ -28,6 +28,8 @@ pub(crate) enum Request {
     Repeat,
     Mute,
     ShowQueue(bool),
+    Range(usize),
+    Edit(i32, usize, i32),
     Reconcile(std::collections::HashSet<u64>),
 }
 pub(super) struct Worker {
@@ -79,7 +81,7 @@ enum Background {
     Send(Arc<Original>, f64, Report),
 }
 
-fn handle(app: &mut App<'_>, request: Request) -> jellyfin_music_core::app::Result {
+fn handle(app: &mut App<'_>, request: Request, revision: i32) -> jellyfin_music_core::app::Result {
     let command = match request {
         Request::Start(queue) => return app.start(queue, 0., true),
         Request::Toggle => {
@@ -96,9 +98,27 @@ fn handle(app: &mut App<'_>, request: Request) -> jellyfin_music_core::app::Resu
             Repeat::All => Repeat::One,
             Repeat::One => Repeat::Off,
         }),
+        Request::Control(Command::Enqueue(key, _)) if app.queue().current().is_none() => {
+            return app.start(Queue::collection([key], false), 0., false);
+        }
         Request::Control(cmd) => cmd,
         Request::Reconcile(ids) => return app.reconcile(&ids),
-        Request::ShowQueue(_) => return Ok(()),
+        Request::ShowQueue(_) | Request::Range(_) => return Ok(()),
+        Request::Edit(expected, from, to) => {
+            if expected != revision {
+                return Err("queue changed");
+            }
+            let entry = app
+                .queue()
+                .upcoming()
+                .nth(from)
+                .ok_or("entry no longer present")?;
+            if to < 0 {
+                Command::Remove(entry.id)
+            } else {
+                Command::Reorder(entry.id, to as usize)
+            }
+        }
     };
     app.command(command)
 }
@@ -153,6 +173,8 @@ impl Owner {
         let mut last_view = None;
         let mut pending_queue = false;
         let mut queue_open = false;
+        let mut first = 0;
+        let mut revision = 0_i32;
         while !self.closed.load(Ordering::Acquire) {
             let wait = if let Some((at, _)) = retry {
                 Some(at.saturating_duration_since(Instant::now()))
@@ -239,10 +261,15 @@ impl Owner {
             if let Message::Gui(request) = msg {
                 if let Request::ShowQueue(open) = *request {
                     queue_open = open;
+                    first = 0;
+                } else if let Request::Range(start) = *request {
+                    first = start;
                 }
                 pending_queue |= matches!(
                     *request,
                     Request::ShowQueue(true)
+                        | Request::Range(_)
+                        | Request::Edit(..)
                         | Request::Start(_)
                         | Request::Control(
                             Command::Next
@@ -256,10 +283,12 @@ impl Owner {
                 );
                 save = !matches!(
                     *request,
-                    Request::ShowQueue(_) | Request::Control(Command::Seek(_) | Command::Volume(_))
+                    Request::ShowQueue(_)
+                        | Request::Range(_)
+                        | Request::Control(Command::Seek(_) | Command::Volume(_))
                 );
                 progress = matches!(*request, Request::Toggle | Request::Mute);
-                if let Err(reason) = handle(&mut app, *request)
+                if let Err(reason) = handle(&mut app, *request, revision)
                     && reason != "no adjacent entry"
                 {
                     self.view.error("Не удалось выполнить команду");
@@ -351,8 +380,17 @@ impl Owner {
             }
             if pending_queue && queue_open {
                 pending_queue = false;
-                self.view
-                    .upcoming(app.queue().upcoming().take(100).map(|e| e.track).collect());
+                revision = revision.wrapping_add(1);
+                let mut queue = app.queue().upcoming();
+                let count = queue.len();
+                first = first.min(count.saturating_sub(1));
+                let keys = queue
+                    .by_ref()
+                    .skip(first)
+                    .take(100)
+                    .map(|e| e.track)
+                    .collect();
+                self.view.upcoming(keys, first, count, revision);
             }
             if app.queue().current().is_some()
                 && (save

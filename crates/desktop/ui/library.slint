@@ -1,0 +1,305 @@
+import { Style, Label, Button } from "style.slint";
+import { Playback } from "player.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
+
+export struct LibraryRow {
+    kind:int, key:string, id:string, title:string, subtitle:string, time:string,
+    album:string, album-id:string, artist:string, artist-id:string, position:int, entry:string,
+    liked:bool, cover:image, number:string
+}
+
+export global Library {
+    in-out property <[LibraryRow]> rows;
+    in-out property <int> count;
+    in-out property <int> offset;
+    in-out property <int> revision;
+    in-out property <LibraryRow> heading;
+    in-out property <bool> loading;
+    in-out property <bool> descending;
+    in-out property <bool> grid;
+    in-out property <string> term;
+    in-out property <string> problem;
+    callback action(string, LibraryRow);
+    callback range(int,int);
+    callback search(string);
+    in-out property <[LibraryRow]> choices;
+    in-out property <int> list-start;
+    in-out property <bool> more-lists;
+    callback playlist(string,LibraryRow,string);
+}
+
+component Thumb inherits Rectangle {
+    in property <image> cover;
+    in property <bool> artist;
+    border-radius: 5px;
+    background: Style.surface;
+    clip: true;
+    if root.cover.width > 0: Image {source: root.cover; image-fit: ImageFit.cover;}
+    if root.cover.width == 0: Image {
+        width: min(parent.width * 0.44,42px); height: self.width; colorize: Style.muted;
+        source: root.artist ? @image-url("../../../assets/lucide/users.svg") : @image-url("../../../assets/lucide/disc-3.svg");
+    }
+}
+
+component Tile inherits Rectangle {
+    in property <LibraryRow> item;
+    in property <bool> grid;
+    in property <bool> album;
+    callback menu(LibraryRow);
+    property <bool> track: item.kind == 1;
+    property <length> left: root.grid ? 8px : 58px;
+    property <length> side: root.grid ? self.width - 16px : 38px;
+    property <length> trailing: root.grid ? 8px : root.track ? 92px : 12px;
+    function open() {
+        Library.action(root.track ? "play" : "open",root.item);
+    }
+    border-radius: 6px;
+    border-width: keys.has-focus ? 1px : 0px;
+    border-color: Style.accent;
+    background: area.has-hover && item.kind > 0 ? Style.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: item.title + " " + item.subtitle;
+    accessible-action-default => {root.open();}
+    if item.kind == -1: Label {
+        x: 8px; width: parent.width - 16px; height: parent.height;
+        text: root.item.title; font-size: 19px; font-weight: 600;
+    }
+    if item.kind > 0: Rectangle {
+        if !root.album: Thumb {
+            x: 8px; y: 7px; width: root.side; height: root.side;
+            cover: root.item.cover; artist: root.item.kind == 10;
+        }
+        if root.album: Label {x: 4px; width: 46px; text: root.item.number; horizontal-alignment: center; color: Style.muted; font-size: 12px;}
+        Label {
+            x: root.left; width: parent.width - self.x - root.trailing; height: 22px;
+            y: root.grid ? root.side + 12px : 6px;
+            text: root.item.title; font-weight: 500;
+            color: root.track && root.item.key == Playback.track-key ? Style.accent : Style.ink;
+        }
+        Label {
+            x: root.left; width: parent.width - self.x - root.trailing; height: 18px;
+            y: root.grid ? root.side + 35px : 27px;
+            text: root.item.subtitle; font-size: 12px; color: Style.muted;
+        }
+        if root.track: Label {x: parent.width - 86px; width: 42px; text: root.item.time; font-size: 12px; color: Style.muted;}
+    }
+    keys := FocusScope {
+        enabled: root.item.kind > 0;
+        key-pressed(ev) => {
+            if (ev.text == Key.Return) {root.open(); return accept;}
+            if (root.track && (ev.text == Key.Menu || (ev.modifiers.shift && ev.text == Key.F10))) {
+                root.menu(root.item); return accept;
+            }
+            return reject;
+        }
+    }
+    area := TouchArea {
+        enabled: root.item.kind > 0;
+        mouse-cursor: pointer;
+        clicked => {keys.focus(); if (!root.track){root.open();}}
+        double-clicked => {if (root.track){ root.open(); }}
+        pointer-event(ev) => {
+            if (root.track && ev.button == PointerEventButton.right && ev.kind == PointerEventKind.down) {
+                keys.focus(); root.menu(root.item);
+            }
+        }
+    }
+    if root.track: Button {
+        width: 32px; height: 32px; x: parent.width - 38px; y: 10px;
+        icon: root.item.liked ? @image-url("../../../assets/lucide/heart-filled.svg") : @image-url("../../../assets/lucide/heart.svg");
+        label: root.item.liked ? "Убрать из избранного" : "В избранное";
+        active: root.item.liked; subtle: true; size: 16px;
+        clicked => { Library.action("favorite",root.item); }
+    }
+}
+
+export component Collection inherits Rectangle {
+    in property <int> page;
+    property <bool> search: page == 7;
+    property <bool> details: page >= 9;
+    property <bool> grid: (page == 3 || page == 4) && Library.grid;
+    property <bool> playable: page == 1 || page == 5 || root.details;
+    property <bool> art: page == 9 || page == 10;
+    property <length> top: root.details ? 172px : 112px;
+    property <int> columns: root.grid ? max(1,floor((self.width - 32px)/152px)) : 1;
+    property <length> cell-width: max(1px,(self.width - 44px)/root.columns);
+    property <length> line: root.grid ? root.cell-width + 48px : 52px;
+    property <int> first: max(0,floor(-scroll.content-y/root.line));
+    property <int> start: floor((root.first * root.columns)/8) * 8;
+    property <int> capacity: clamp(ceil(((ceil(scroll.height/root.line)+2)*root.columns + 7)/8)*8,16,200);
+    changed capacity => {Library.range(root.start,root.capacity);}
+    property <int> revision: Library.revision;
+    changed revision => {scroll.content-y = 0px;}
+    changed start => {Library.range(root.start,root.capacity);}
+    property <LibraryRow> selected;
+    property <string> edit-title;
+    property <string> edit-mode;
+    function save-list(){
+        if root.edit-mode == "delete" || root.edit-title != "" {
+            editor.close();
+            Library.playlist(root.edit-mode,root.edit-mode == "create" ? root.selected : Library.heading,root.edit-title);
+        }
+    }
+    editor := PopupWindow {
+        width: 276px; height: root.edit-mode == "create" ? 344px : 164px;
+        x: (root.width - self.width)/2; y: (root.height - self.height)/2;
+        Rectangle {
+            background: Style.surface; border-radius: 10px;
+            Label {x: 16px; y: 12px; height: 30px; width: 216px; font-size: 16px; font-weight: 600;
+                text: root.edit-mode == "delete" ? "Удалить плейлист?" : root.edit-mode == "create" ? "Добавить в плейлист" : "Название плейлиста";}
+            Button {x: 232px; y: 10px; height: 32px; width: 32px; label: "Отмена";
+                icon: @image-url("../../../assets/lucide/x.svg"); clicked => {editor.close();}}
+            if root.edit-mode == "delete": Label {x: 16px; y: 50px; width: 244px; height: 36px; text: Library.heading.title;}
+            if root.edit-mode != "delete": Rectangle {
+                x: 16px; y: 50px; height: 36px; width: 244px; background: Style.bg; border-radius: 6px;
+                if root.edit-title == "": Label {x: 12px; color: Style.muted; text: "Новый плейлист";}
+                title := TextInput {x: 12px; width: 220px; single-line: true; color: Style.ink; vertical-alignment: center;
+                    accessible-label: "Название плейлиста"; text <=> root.edit-title; accepted => {root.save-list();}}
+                init => {title.focus();}
+            }
+            Button {
+                x: 16px; y: 100px; height: 38px; width: 244px;
+                primary: true; show-label: true;
+                label: root.edit-mode == "delete" ? "Удалить" : root.edit-mode == "create" ? "Создать и добавить" : "Сохранить";
+                enabled: root.edit-mode == "delete" || root.edit-title != "";
+                clicked => {root.save-list();}
+            }
+            if root.edit-mode == "create": ListView {
+                x: 12px; width: 252px; y: 148px; height: 146px;
+                for list in Library.choices: Button {height: 36px; show-label: true; label: list.title;
+                    clicked => {editor.close(); Library.playlist("add",root.selected,list.id);}}
+            }
+            if root.edit-mode == "create" && Library.list-start > 0: Button {
+                x: 12px; y: 300px; width: 116px; height: 32px; show-label: true; label: "Назад";
+                clicked => {Library.playlist("lists",root.selected,"" + (Library.list-start - 40));}
+            }
+            if root.edit-mode == "create" && Library.more-lists: Button {
+                x: 142px; y: 300px; width: 116px; height: 32px; show-label: true; label: "Далее";
+                clicked => {Library.playlist("lists",root.selected,"" + (Library.list-start + 40));}
+            }
+        }
+    }
+    if root.search: Rectangle {
+        x: 24px; y: 56px; width: parent.width - 48px; height: 38px; border-radius: 6px;
+        background: Style.surface;
+        border-width: input.has-focus ? 1px : 0px; border-color: Style.accent;
+        init => { input.focus(); }
+        if input.text == "": Label {x: 12px; text: "Поиск в медиатеке"; color: Style.muted;}
+        input := TextInput {
+            x: 12px; width: parent.width - 24px; single-line: true;
+            color: Style.ink; vertical-alignment: center; accessible-label: "Поиск";
+            text <=> Library.term;
+            edited => {Library.search(self.text);}
+        }
+    }
+    if !root.search: Rectangle {
+        x: 20px; y: 54px; width: parent.width - 40px; height: root.top - 58px;
+        property <length> left: root.art && root.width >= 372px ? 118px : 0px;
+        if self.left > 0px: Thumb {
+            x: 0px; y: 2px; width: 102px; height: 102px; cover: Library.heading.cover; artist: root.page == 10;
+        }
+        Label {
+            x: parent.left; y: 0px; width: parent.width - self.x - (root.details ? 0px : 108px);
+            height: 38px; font-size: root.width < 420px ? 21px : 26px; font-weight: 600; text: Library.heading.title;
+        }
+        if root.details: Label {
+            x: parent.left; y: 38px; width: parent.width - self.x; height: 22px;
+            color: Style.muted; font-size: 13px; text: Library.heading.subtitle;
+        }
+        HorizontalLayout {
+            x: root.details ? parent.left : parent.width - self.width;
+            y: root.details ? 68px : 2px;
+            spacing: 3px; height: 34px; width: self.preferred-width;
+            if root.playable: Button {
+                width: 34px; height: 34px; primary: true; circle: true;
+                label: "Воспроизвести"; icon: @image-url("../../../assets/lucide/play.svg");
+                enabled: Library.count > 0; clicked => {Library.action("play",Library.heading);}
+            }
+            if root.playable: Button {
+                width: 34px; height: 34px; label: "Перемешать"; icon: @image-url("../../../assets/lucide/shuffle.svg");
+                enabled: Library.count > 0; clicked => {Library.action("shuffle",Library.heading);}
+            }
+            if root.page == 11: Button {
+                width: 34px; height: 34px; label: "Переименовать"; icon: @image-url("../../../assets/lucide/pencil.svg");
+                clicked => {root.edit-mode="rename";root.edit-title=Library.heading.title;editor.show();}
+            }
+            if root.page == 11: Button {
+                width: 34px; height: 34px; label: "Удалить плейлист"; icon: @image-url("../../../assets/lucide/trash.svg");
+                clicked => {root.edit-mode="delete";root.edit-title="";editor.show();}
+            }
+            if root.page == 9: Button {
+                width: 34px; height: 34px; label: "Избранное"; active: Library.heading.liked;
+                icon: Library.heading.liked ? @image-url("../../../assets/lucide/heart-filled.svg") : @image-url("../../../assets/lucide/heart.svg");
+                clicked => {Library.action("favorite",Library.heading);}
+            }
+            if root.page == 3 || root.page == 4: Button {
+                width: 34px; height: 34px; label: root.grid ? "Список" : "Сетка";
+                icon: root.grid ? @image-url("../../../assets/lucide/list.svg") : @image-url("../../../assets/lucide/layout-grid.svg");
+                clicked => {Library.action("view",Library.heading);}
+            }
+            if !root.details: Button {
+                width: 34px; height: 34px; label: Library.descending ? "По возрастанию" : "По убыванию";
+                icon: Library.descending ? @image-url("../../../assets/lucide/arrow-up-z-a.svg") : @image-url("../../../assets/lucide/arrow-down-a-z.svg");
+                clicked => {Library.action("sort",Library.heading);}
+            }
+        }
+    }
+    scroll := ScrollView {
+        x: 12px; width: parent.width - 24px;
+        y: root.top; height: parent.height - self.y - 8px;
+        content-height: ceil(Library.count/root.columns) * root.line;
+        content-width: self.visible-width;
+        for i in min(ceil(self.height/root.line)+2,max(0,ceil(Library.count/root.columns)-root.first)): Rectangle {
+            x: 0px; width: root.cell-width * root.columns;
+            y: (root.first+i) * root.line; height: root.line;
+            for j in root.columns: Tile {
+                property <int> index: (root.first+i)*root.columns+j - Library.offset;
+                x: j * root.cell-width; width: root.cell-width; height: root.line;
+                grid: root.grid; album: root.page == 9;
+                visible: self.index >= 0 && self.index < Library.rows.length;
+                item: self.visible ? Library.rows[self.index] : {};
+                menu(row) => {root.selected = row; context.show();}
+            }
+        }
+    }
+    if Library.count == 0 || Library.problem != "": Label {
+        y: root.top; height: parent.height - self.y; x: 16px; width: parent.width - 32px;
+        horizontal-alignment: center; color: Style.muted; wrap: word-wrap;
+        text: Library.problem != "" ? Library.problem : Library.loading ? "Загрузка…" : root.search && Library.term == "" ? "" : root.search ? "Ничего не найдено" : "Здесь пока пусто";
+    }
+    context := PopupWindow {
+        width: 240px; height: root.page == 11 ? 336px : 276px; x: (root.width - self.width)/2; y: (root.height - self.height)/2;
+        Rectangle {
+            background: Style.surface; border-radius: 10px;
+            VerticalLayout {
+                padding: 6px;
+                for action in [
+                    {id:"play",name:"Воспроизвести"},{id:"next",name:"Следующим"},
+                    {id:"append",name:"Добавить в очередь"},
+                    {id:"favorite",name:root.selected.liked ? "Убрать из избранного" : "В избранное"},
+                    {id:"playlist",name:"Добавить в плейлист"},{id:"album",name:"Перейти к альбому"},{id:"artist",name:"Перейти к исполнителю"}
+                ]: Button {
+                    label: action.name; show-label: true;
+                    enabled: (action.id != "album" || root.selected.album-id != "") && (action.id != "artist" || root.selected.artist-id != "");
+                    height: 37px;
+                    clicked => {
+                        context.close();
+                        if action.id == "playlist" {
+                            root.edit-mode="create";root.edit-title="";Library.choices=[];
+                            Library.playlist("lists",root.selected,"0");editor.show();
+                        } else {Library.action(action.id,root.selected);}
+                    }
+                }
+                if root.page == 11: HorizontalLayout {
+                    alignment: center; spacing: 16px;
+                    Button {width: 36px; height: 36px; label: "Выше"; icon: @image-url("../../../assets/lucide/arrow-up.svg");
+                        enabled: root.selected.position > 0; clicked => {context.close(); Library.playlist("up",root.selected,"");}}
+                    Button {width: 36px; height: 36px; label: "Ниже"; icon: @image-url("../../../assets/lucide/arrow-down.svg");
+                        enabled: root.selected.position + 1 < Library.count; clicked => {context.close(); Library.playlist("down",root.selected,"");}}
+                    Button {width: 36px; height: 36px; label: "Убрать из плейлиста"; icon: @image-url("../../../assets/lucide/trash.svg");
+                        clicked => {context.close(); Library.playlist("remove",root.selected,"");}}
+                }
+            }
+        }
+    }
+}

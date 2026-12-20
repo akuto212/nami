@@ -1,0 +1,71 @@
+import { Style, Label, Button } from "style.slint";
+import { Playback } from "player.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct TrackRow {title:string, artist:string, time:string, key:string}
+export global Upcoming {
+    in-out property <int> count;
+    in-out property <int> offset;
+    in-out property <int> revision;
+    callback request(int);
+    callback edit(int,int,int);
+}
+export component QueuePanel inherits Rectangle {
+    in property <[TrackRow]> items;
+    property <int> first: max(0,floor(-scroll.content-y/50px));
+    property <int> start: floor(self.first/32)*32;
+    changed start => {Upcoming.request(root.start);}
+    property <int> dragging: -1;
+    property <int> target: -1;
+    property <int> version;
+    background: Style.surface;
+    clip: true;
+    Label {x: 20px; y: 16px; width: 192px; height: 32px; text: "Очередь"; font-size: 18px; font-weight: 600;}
+    Button {x: 220px; y: 16px; width: 32px; height: 32px; icon: @image-url("../../../assets/lucide/x.svg");
+        label: "Закрыть очередь"; clicked => {Playback.toggle-queue();}}
+    Label {x: 20px; y: 58px; width: 224px; height: 24px; color: Style.accent; text: Playback.title;}
+    Label {x: 20px; y: 82px; width: 224px; height: 18px; font-size: 12px; color: Style.muted; text: Playback.artist;}
+    scroll := ScrollView {
+        x: 8px; width: 250px; y: 116px; height: parent.height - 126px;
+        content-height: Upcoming.count*50px; content-width: self.visible-width;
+        for i in min(max(0,Upcoming.count - root.first),ceil(self.height/50px)+1): row := Rectangle {
+            property <int> pos: root.first + i;
+            property <int> idx: self.pos - Upcoming.offset;
+            visible: self.idx >= 0 && self.idx < root.items.length;
+            property <TrackRow> info: self.visible ? root.items[self.idx] : {};
+            x: 0px; y: self.pos*50px; width: 236px; height: 50px;
+            border-radius: 5px;
+            background: keys.has-focus || handle.has-hover || root.target == self.pos ? Style.hover : transparent;
+            accessible-role: list-item; accessible-label: self.info.title;
+            Image {x: 4px; width: 16px; height: 16px; colorize: Style.muted; source: @image-url("../../../assets/lucide/grip-vertical.svg");}
+            Label {x: 26px; y: 4px; height: 22px; width: 176px; text: row.info.title;}
+            Label {x: 26px; y: 26px; height: 18px; width: 176px; text: row.info.artist; color: Style.muted; font-size: 12px;}
+            keys := FocusScope {
+                key-pressed(ev) => {
+                    if ev.text == Key.Delete {Upcoming.edit(Upcoming.revision,row.pos,-1);return accept;}
+                    if ev.text == Key.UpArrow && row.pos > 0 {Upcoming.edit(Upcoming.revision,row.pos,row.pos - 1);return accept;}
+                    if ev.text == Key.DownArrow && row.pos + 1 < Upcoming.count {Upcoming.edit(Upcoming.revision,row.pos,row.pos + 1);return accept;}
+                    return reject;
+                }
+            }
+            handle := TouchArea {
+                x: 0px; width: 202px; mouse-cursor: grab;
+                pointer-event(ev) => {
+                    if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                        keys.focus();root.version=Upcoming.revision;root.dragging=row.pos;root.target=row.pos;
+                    }
+                    if ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel {
+                        if ev.kind == PointerEventKind.up && root.dragging >= 0 && root.dragging != root.target {
+                            Upcoming.edit(root.version,root.dragging,root.target);
+                        }
+                        root.dragging=-1; root.target=-1;
+                    }
+                }
+                moved => {if self.pressed {root.target=clamp(root.dragging+round((self.mouse-y - self.pressed-y)/50px),0,Upcoming.count - 1);}}
+            }
+            Button {x: 204px; y: 9px; width: 32px; height: 32px; subtle: true; size: 15px;
+                label: "Убрать из очереди"; icon: @image-url("../../../assets/lucide/x.svg");
+                clicked => {Upcoming.edit(Upcoming.revision,row.pos,-1);}}
+        }
+    }
+}

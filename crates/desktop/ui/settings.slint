@@ -1,0 +1,83 @@
+import { Style, Button, Label } from "style.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct OptionRow { key:string, title:string, selected:bool }
+export global Prefs {
+    in-out property <[OptionRow]> libraries;
+    in-out property <[OptionRow]> sections;
+    in-out property <string> status;
+    in-out property <bool> syncing;
+    in-out property <bool> no-library;
+    callback change(string,string);
+    callback logout();
+}
+
+component Title inherits Label {
+    height: 28px; font-size: 17px; font-weight: 600;
+    x: 0px;
+}
+component Switch inherits Rectangle {
+    in property <OptionRow> item;
+    in property <string> option;
+    height: 36px;
+    Label {x: 0px; width: parent.width - 48px; text: root.item.title;}
+    Rectangle {
+        x: parent.width - 38px; width: 36px; height: 20px; border-radius: 10px;
+        background: root.item.selected ? Style.accent : Style.hover;
+        Rectangle {
+            width: 14px; height: 14px; border-radius: 7px;
+            x: root.item.selected ? 19px : 3px; background: root.item.selected ? Style.on-accent : Style.muted;
+        }
+    }
+    Button {
+        label: root.item.title; active: root.item.selected;
+        width: parent.width; height: parent.height;
+        background: self.hovered ? Style.muted.transparentize(0.90) : transparent;
+        clicked => {Prefs.change(root.option,root.item.key);}
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    ScrollView {
+        y: 54px; height: parent.height - 60px;
+        content-width: self.visible-width;
+        content-height: body.height;
+        body := Rectangle {
+            x: max(20px,(root.width - self.width)/2); y: 0px; width: min(540px,root.width - 52px);
+            height: sections.y + sections.height + 80px;
+            Label {x: 0px; y: 0px; text: "Настройки"; height: 36px; font-size: 26px; font-weight: 600;}
+            Title {y: 56px; text: "Внешний вид";}
+            for theme[i] in ["Системная","Тёмная","Светлая"]: Button {
+                x: i*parent.width/3; y: 94px; height: 36px; width: parent.width/3 - 2px;
+                label: theme; show-label: true; active: Style.theme == i;
+                clicked => {Prefs.change("theme","" + i);}
+            }
+            for name[i] in ["Фиолетовый","Синий","Зелёный","Красный","Оранжевый","Серый"]: Button {
+                label: name; height: 28px; width: 28px; x: i*39px; y: 148px;
+                border-radius: 14px;
+                background: [#8b6dcc,#5081c7,#4d9876,#cc6377,#cc8648,#878792][i];
+                if Style.accent-index == i: Image {width: 18px; height: 18px; source: @image-url("../../../assets/lucide/check.svg"); colorize: #fff;}
+                clicked => {Prefs.change("accent","" + i);}
+            }
+            Title {y: 212px; text: "Синхронизация";}
+            Label {x: 0px; y: 244px; width: parent.width; height: 38px; wrap: word-wrap; color: Style.muted; text: Prefs.status;}
+            Button {x: 0px; y: 288px; width: 204px; height: 36px; label: "Обновить медиатеку";
+                enabled: !Prefs.syncing; show-label: true; active: true; clicked => {Prefs.change("refresh","");}}
+            Title {y: 356px; text: "Библиотеки Jellyfin";}
+            if Prefs.libraries.length == 0: Label {x: 0px; y: 396px; width: parent.width; text: "Нет доступных библиотек"; color: Style.muted; height: 32px;}
+            for lib[i] in Prefs.libraries: Switch {
+                x: 0px; width: parent.width; y: 394px + 36px*i; item: lib; option: "library";
+            }
+            sections := Rectangle {
+                x: 0px; y: 426px + 36px*max(1,Prefs.libraries.length); width: parent.width;
+                height: 38px + 36px*Prefs.sections.length;
+                Title {y: 0px; text: "Разделы меню";}
+                for node[i] in Prefs.sections: Switch {
+                    x: 0px; width: parent.width; y: 38px + 36px*i; item: node; option: "section";
+                }
+            }
+            Button {x: 0px; width: min(parent.width,240px); height: 38px; y: sections.y + sections.height + 22px;
+                label: "Выйти и сменить аккаунт"; show-label: true; subtle: true; clicked => {Prefs.logout();}}
+        }
+    }
+}

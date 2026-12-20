@@ -7,6 +7,7 @@ import os
 import secrets
 import shutil
 import socket
+import sqlite3
 import ssl
 import subprocess
 import tempfile
@@ -206,15 +207,39 @@ def local_server():
                         proc.wait(timeout=6)
 
 
+def seed_scroll_fixture(client):
+    # This database is under the private TemporaryDirectory of the test
+    # server. Never attach a production catalog or send these IDs to Jellyfin.
+    db_path, = (client / "data").glob("*/catalog.sqlite3")
+    if client.resolve() not in db_path.resolve().parents:
+        raise RuntimeError("unexpected test database")
+    db = sqlite3.connect(db_path, timeout=5)
+    def catalog_order(a, b):
+        return (a.lower() > b.lower()) - (a.lower() < b.lower())
+    db.create_collation("catalog_order", catalog_order)
+    def tracks():
+        for i in range(10000):
+            track_id = f"{i:032x}"
+            name = f"Тест {i:05d} · " + "Длинное название Long Track Name " * 4
+            yield track_id, name, json.dumps({"Id":track_id,"Name":name,"Type":"Audio",
+                "RunTimeTicks":2500000000}, ensure_ascii=False)
+    try:
+        with db:
+            db.executemany("INSERT INTO tracks(id,title,artists,album,favorite,payload) VALUES(?,?,'','',0,?)", tracks())
+    finally:
+        db.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--temporary-server", action="store_true", required=True)
     parser.add_argument("--ui", action="store_true", help="Open the native test window and play quiet synthetic tracks")
+    parser.add_argument("--ui-debug", action="store_true", help="Use the debug test build with --ui")
     parser.add_argument("--scale", choices=["1", "1.25", "1.5", "2"], default="1")
     args = parser.parse_args()
     if args.ui:
         # Keep scale and test credentials out of build scripts and compiler inputs.
-        build = subprocess.run(["cargo", "test", "--locked", "--release", "-p", "audio-spike",
+        build = subprocess.run(["cargo", "test", "--locked", "--profile", "dev" if args.ui_debug else "release", "-p", "audio-spike",
                                 "--lib", "--no-run", "--message-format=json-render-diagnostics"],
                                stdout=subprocess.PIPE, check=True, encoding="utf-8")
         executables = [item["executable"] for item in map(json.loads, build.stdout.splitlines())
@@ -232,8 +257,28 @@ if __name__ == "__main__":
             shots.mkdir(exist_ok=True)
             env.update(LOCAL_UI_SCREENSHOTS=str(shots), SLINT_SCALE_FACTOR=args.scale)
             for attempt in range(2):
-                subprocess.run([ui_test, "gui::tests::window_with_temporary_jellyfin",
-                                "--exact", "--ignored", "--nocapture"], env=env, check=True, timeout=90)
+                with subprocess.Popen([ui_test, "gui::tests::window_with_temporary_jellyfin",
+                                       "--exact", "--ignored", "--nocapture"], env=env) as test:
+                    if attempt:
+                        deadline = time.monotonic() + 85
+                        while not (client / "seed-request").exists() and test.poll() is None:
+                            if time.monotonic() > deadline:
+                                raise RuntimeError("UI did not reach scroll test")
+                            time.sleep(.1)
+                        if test.poll() is None:
+                            seed_scroll_fixture(client)
+                            (client / "seed-ready").touch()
+                    if test.wait(timeout=90):
+                        raise RuntimeError("native UI integration failed")
+                if attempt == 0:
+                    likes = sum(bool(t.get("UserData", {}).get("IsFavorite")) for t in server.wait_for(3))
+                    db_path, = (client / "data").glob("*/catalog.sqlite3")
+                    db = sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)
+                    cached = db.execute("SELECT count(*) FROM tracks WHERE favorite=1").fetchone()[0]
+                    db.close()
+                    print(f"Favorite count at shutdown: server={likes}, cache={cached}")
+                    if likes != 1 or cached != 1:
+                        raise RuntimeError("favorite lost during playback")
             raise SystemExit(0)
         cmd = ["cargo", "test", "--locked", "-p", "jellyfin-music-core", "--test",
                "local", "--", "--ignored"]

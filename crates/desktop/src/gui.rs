@@ -1,5 +1,7 @@
 //! Native Slint window. The UI holds presentation data and forwards intents.
 mod audio;
+mod library;
+mod preferences;
 #[cfg(test)]
 mod tests;
 pub(crate) use audio::Request;
@@ -15,7 +17,9 @@ use jellyfin_music_core::{
     storage::Database,
     sync::{Status, Synchronizer},
 };
-use slint::{Color, ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use slint::{
+    Color, ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel,
+};
 use std::{sync::Arc, time::Duration};
 use tokio::{sync::mpsc, task::JoinHandle};
 slint::include_modules!();
@@ -26,10 +30,11 @@ enum Intent {
     Quit,
     Refresh,
     Wave,
-    Play(u64),
+    Library(library::Action),
+    Setting(String, String),
     Action(Request),
     Current(Option<u64>),
-    Upcoming(Vec<u64>),
+    Upcoming(Vec<u64>, usize, usize, i32),
     Page(i32),
     Like,
     Sync(Status),
@@ -55,18 +60,20 @@ impl View {
     fn track(&self, key: Option<u64>) {
         self.send(Intent::Current(key));
     }
-    fn upcoming(&self, keys: Vec<u64>) {
-        self.send(Intent::Upcoming(keys));
+    fn upcoming(&self, keys: Vec<u64>, first: usize, count: usize, revision: i32) {
+        self.send(Intent::Upcoming(keys, first, count, revision));
     }
 }
 
 fn clock(seconds: f64) -> String {
-    let seconds = seconds.max(0.) as u64;
+    let seconds = (seconds.max(0.) * 1000.).round() as u64 / 1000;
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
 fn update_time(view: &View, snap: &Snapshot) {
     let elapsed = clock(snap.position);
+    let seconds = snap.position as f32;
+    let total = snap.duration.unwrap_or_default() as f32;
     let progress = snap
         .duration
         .filter(|n| *n > 0.)
@@ -75,7 +82,34 @@ fn update_time(view: &View, snap: &Snapshot) {
         let p = ui.global::<Playback>();
         p.set_elapsed(elapsed.into());
         p.set_progress(progress);
+        p.set_total(total);
+        p.set_seconds(seconds);
+        if ui.get_page() == 2 {
+            current_line(&ui, seconds);
+        }
     });
+}
+
+fn at_or_after(position: f32, stamp: f32) -> bool {
+    // LRC is stored in integer milliseconds. MPV may return a position
+    // a fraction of a sample before an exact seek target on pause.
+    stamp >= 0. && (stamp * 1000.).round() <= (position * 1000.).round()
+}
+fn current_line(ui: &AppWindow, seconds: f32) {
+    let lines = ui.get_lyrics();
+    let (mut lo, mut hi) = (0, lines.row_count());
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if lines
+            .row_data(mid)
+            .is_some_and(|row| at_or_after(seconds, row.seconds))
+        {
+            lo = mid + 1
+        } else {
+            hi = mid;
+        }
+    }
+    ui.set_active_line(lo as i32 - 1);
 }
 
 fn display(view: &View, snap: &Snapshot, queue: &Queue, file: Option<&Original>, playing: bool) {
@@ -200,6 +234,8 @@ struct Connected {
     art: Arc<Artwork>,
     cover: Option<JoinHandle<()>>,
     page: i32,
+    browser: library::Browser,
+    lyric_job: Option<JoinHandle<()>>,
 }
 impl Connected {
     async fn start(
@@ -219,6 +255,7 @@ impl Connected {
                 .as_ref()
                 .map(|s| s.iter().cloned().collect()),
         )?;
+        preferences::apply(view, settings, &sync);
         let worker = Worker::spawn(session.clone(), db.clone(), restored, view.clone());
         let mut status = sync.status();
         let tx = view.tx.clone();
@@ -248,10 +285,16 @@ impl Connected {
             art,
             cover: None,
             page: 0,
+            browser: Default::default(),
+            lyric_job: None,
         })
     }
     async fn stop(self, logout: bool) -> Result<()> {
         self.watcher.abort();
+        drop(self.browser);
+        if let Some(task) = self.lyric_job {
+            task.abort();
+        }
         drop(self.sync);
         if let Some(task) = self.cover {
             task.abort()
@@ -325,29 +368,51 @@ impl Connected {
             }));
         }
         if self.page == 2 {
-            self.page(view, 2).await?;
+            self.lyric_page(view);
         }
         Ok(())
     }
-    async fn page(&mut self, view: &View, index: i32) -> Result<()> {
-        self.page = index;
-        if index == 1 {
-            let mut ids = self.db.wave_ids().await?;
-            ids.truncate(200);
-            let rows = rows(&self.db, ids).await?;
-            view.show(move |ui| ui.set_tracks(track_rows(rows)));
-        } else if index == 2
-            && let Some(key) = self.current
-        {
-            view.show(|ui| ui.set_lyrics(ModelRc::default()));
-            let sheet = lyrics::load(&self.db, &self.session, key).await?;
-            let lines = sheet.map_or_else(
-                || vec!["Текст не найден".to_string()],
-                |s| s.lines.into_iter().map(|line| line.text).collect(),
-            );
-            view.show(move |ui| ui.set_lyrics(model(lines.into_iter().map(Into::into).collect())));
+    fn lyric_page(&mut self, view: &View) {
+        if let Some(task) = self.lyric_job.take() {
+            task.abort();
         }
-        Ok(())
+        view.show(|ui| {
+            ui.set_lyrics(ModelRc::default());
+            ui.set_active_line(-1);
+        });
+        let Some(key) = self.current else { return };
+        let db = self.db.clone();
+        let session = self.session.clone();
+        let view = view.clone();
+        self.lyric_job = Some(tokio::spawn(async move {
+            let result = lyrics::load(&db, &session, key).await;
+            view.show(move |ui| {
+                if ui.get_page() != 2 || ui.global::<Playback>().get_track_key() != key.to_string()
+                {
+                    return;
+                }
+                let rows = match result {
+                    Ok(Some(sheet)) => sheet
+                        .lines
+                        .into_iter()
+                        .map(|line| LyricLine {
+                            text: line.text.into(),
+                            seconds: line.ms.map_or(-1., |v| v as f32 / 1000.),
+                        })
+                        .collect(),
+                    other => vec![LyricLine {
+                        text: other
+                            .err()
+                            .map(error_text)
+                            .unwrap_or("Текст не найден")
+                            .into(),
+                        seconds: -1.,
+                    }],
+                };
+                ui.set_lyrics(model(rows));
+                current_line(&ui, ui.global::<Playback>().get_seconds());
+            });
+        }));
     }
     async fn dispatch(&mut self, view: &View, event: Intent) -> Result<()> {
         let request = match event {
@@ -360,15 +425,16 @@ impl Connected {
                 }
                 Request::Start(Queue::wave(ids))
             }
-            Intent::Play(key) => {
-                let ids = self.db.wave_ids().await?;
-                let index = ids.iter().position(|v| *v == key).ok_or(Error::Missing)?;
-                Request::Start(Queue::collection(ids.into_iter().skip(index), false))
-            }
             Intent::Current(key) => return self.metadata(view, key).await,
-            Intent::Upcoming(keys) => {
+            Intent::Upcoming(keys, first, count, revision) => {
                 let rows = rows(&self.db, keys).await?;
-                view.show(move |ui| ui.set_upcoming(track_rows(rows)));
+                view.show(move |ui| {
+                    let queue = ui.global::<Upcoming>();
+                    queue.set_count(count as i32);
+                    queue.set_offset(first as i32);
+                    queue.set_revision(revision);
+                    ui.set_upcoming(track_rows(rows))
+                });
                 return Ok(());
             }
             Intent::Like => {
@@ -380,13 +446,11 @@ impl Connected {
                 self.sync.refresh();
                 return Ok(());
             }
-            Intent::Page(index) => return self.page(view, index).await,
+
             Intent::Sync(Status::Finished(_, result)) => {
                 result?;
                 view.show(|ui| ui.set_synced(true));
-                if self.page == 1 {
-                    self.page(view, 1).await?;
-                }
+                self.reload(view);
                 if let Some(key) = self.current
                     && let Some(track) = self.db.track(key).await?
                 {
@@ -400,10 +464,7 @@ impl Connected {
             }
             _ => return Ok(()),
         };
-        if !self.worker.send(request) {
-            return Err(Error::Unavailable);
-        }
-        Ok(())
+        self.request(request)
     }
 }
 
@@ -463,8 +524,13 @@ async fn coordinator(
                     view.show(move |ui| {
                         ui.set_signed_in(false);
                         ui.set_user("".into());
+                        ui.set_synced(false);
+                        ui.global::<Prefs>().set_libraries(ModelRc::default());
+                        ui.global::<Library>().set_choices(ModelRc::default());
                         ui.set_busy(false);
-                        ui.set_tracks(ModelRc::default());
+                        ui.global::<Library>().set_rows(ModelRc::default());
+                        ui.global::<Library>().set_term("".into());
+                        ui.global::<Library>().set_heading(LibraryRow::default());
                         ui.set_lyrics(ModelRc::default());
                         ui.set_upcoming(ModelRc::default());
                         let p = ui.global::<Playback>();
@@ -483,9 +549,30 @@ async fn coordinator(
                 }
             }
             event => {
-                if let Some(c) = connected.as_mut()
-                    && let Err(error) = c.dispatch(&view, event).await
-                {
+                let Some(c) = connected.as_mut() else {
+                    continue;
+                };
+                let result = match event {
+                    Intent::Page(index) => {
+                        c.navigate(&view, library::Route::new(index), &settings, true)
+                            .await
+                    }
+                    Intent::Library(action) => {
+                        c.library(&view, action, &paths, &mut settings).await
+                    }
+                    Intent::Setting(name, value) => {
+                        preferences::change(&view, &name, value, &paths, &mut settings, &c.sync)
+                    }
+                    Intent::Sync(state) => {
+                        preferences::status(&view, state);
+                        if matches!(state, Status::Finished(_, Ok(()))) {
+                            preferences::apply(&view, &settings, &c.sync);
+                        }
+                        c.dispatch(&view, Intent::Sync(state)).await
+                    }
+                    other => c.dispatch(&view, other).await,
+                };
+                if let Err(error) = result {
                     if error == Error::Expired {
                         if let Some(c) = connected.take() {
                             let _ = c.stop(true).await;
@@ -521,11 +608,18 @@ fn wire(ui: &AppWindow, view: &View) {
     let v = view.clone();
     ui.on_browse(move |page| v.send(Intent::Page(page)));
     let v = view.clone();
-    ui.on_play_item(move |key| {
-        if let Ok(id) = key.parse() {
-            v.send(Intent::Play(id))
-        }
+    ui.global::<Upcoming>()
+        .on_request(move |first| v.send(Intent::Action(Request::Range(first.max(0) as usize))));
+    let v = view.clone();
+    ui.global::<Upcoming>().on_edit(move |version, from, to| {
+        v.send(Intent::Action(Request::Edit(
+            version,
+            from.max(0) as usize,
+            to,
+        )))
     });
+    library::wire(ui, view);
+    preferences::wire(ui, view);
     let v = view.clone();
     ui.on_queue_visibility(move |open| v.send(Intent::Action(Request::ShowQueue(open))));
     let p = ui.global::<Playback>();

@@ -1,0 +1,50 @@
+import { Style, Label, Button } from "style.slint";
+import { Playback } from "player.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct LyricLine {text:string, seconds:float}
+export component LyricsPage inherits Rectangle {
+    in property <[LyricLine]> lines;
+    in property <int> active;
+    property <bool> manual;
+    property <length> line-height: self.width < 460px ? 80px : 62px;
+    property <length> margin: max(0px, (scroll.height - line-height)/2);
+    property <bool> timed: lines.length > 0 && lines[0].seconds >= 0;
+    property <length> inset: timed ? margin : 12px;
+    property <int> first: max(0,floor((-scroll.content-y - inset)/line-height));
+    property <string> track: Playback.track-key;
+    changed track => { root.manual=false; scroll.content-y=0px; }
+    changed active => {if !root.manual {root.center-line();}}
+    function center-line() {
+        if root.active >= 0 && root.timed {scroll.content-y = -root.active*root.line-height;}
+    }
+    scroll := ScrollView {
+        y: 58px; height: parent.height - 110px; x: 16px; width: parent.width - 32px;
+        content-width: self.visible-width;
+        content-height: max(self.visible-height,root.lines.length * root.line-height + 2 * root.inset);
+        scrolled => {if root.timed {root.manual=true;}}
+        for i in min(max(0,root.lines.length - root.first),ceil(self.height/root.line-height)+2): Rectangle {
+            property <int> idx: root.first + i;
+            property <LyricLine> line: root.lines[self.idx];
+            x: 0px; width: scroll.visible-width; height: root.line-height; y: root.inset + self.idx*root.line-height;
+            Label {
+                x: 8px; width: parent.width - 16px; height: parent.height;
+                font-size: root.width < 460px ? 17px : 21px;
+                font-weight: parent.idx == root.active ? 600 : 500;
+                color: !root.timed || parent.idx == root.active || tap.has-hover ? Style.ink : Style.muted;
+                text: parent.line.text; horizontal-alignment: center; wrap: word-wrap;
+            }
+            tap := TouchArea {
+                enabled: parent.line.seconds >= 0 && Playback.total > 0;
+                mouse-cursor: pointer;
+                clicked => {Playback.command("seek",clamp(100*parent.line.seconds/Playback.total,0,100));root.manual=false;}
+            }
+        }
+    }
+    if root.manual && root.timed: Button {
+        width: min(230px,root.width - 24px); height: 36px;
+        x: (parent.width - self.width)/2; y: parent.height - 46px;
+        label: "К текущей строке"; show-label: true; active: true;
+        clicked => {root.manual=false;root.center-line();}
+    }
+}
