@@ -41,7 +41,9 @@
 - [ ] Run OPTIMIZATION.md baseline, fix measured bottlenecks, rerun comparable tests; no feature cuts or quality changes. Verify SQL/FTS and cache/queue bounds.
 - [ ] Build release Windows x64 with redistributable DLLs, license notices, source distribution obligations, pinned versions and checksums. Portable folder/zip first; installer optional later unless requested. Test on clean Windows VM with no dev tools/MPV installed, paths with Cyrillic and spaces, no unsafe DLL search.
 - [ ] End-to-end test all SPEC/DESIGN/AUDIO criteria; CI fmt/clippy/tests, Windows build, automated tests with mock server; real server/DAC manual checklist. No credentials in artifacts/logs.
-- [ ] Document launch, Jellyfin setup, troubleshooting, known issues and performance report; status `READY` only if all required gates pass. No unapproved features.
+- [x] Document launch, Jellyfin setup, troubleshooting, known issues and performance report; status `READY` only if all required gates pass. No unapproved features.
+
+Документация для локального кандидата — [запуск](docs/portable.md), [проверки](docs/release-checks.md), [отчёт о короткой серии и пропущенных измерениях](docs/performance.md). Этап остаётся открытым.
 
 ## Definition of done
 All approved v0.1 functionality is implemented and tested; no server transcode; real audio quality/output verified where supported and accurately reported; correct UI/panel behavior; Windows package reproducible; performance measured; known limitations disclosed; license obligations documented. Outstanding mandatory tests prevent release-ready claim.
