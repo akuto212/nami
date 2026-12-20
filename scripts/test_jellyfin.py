@@ -96,8 +96,13 @@ class LocalServer:
         while time.monotonic() < deadline:
             try:
                 info = self.request("GET", "/System/Info/Public")
-                if info.get("Version") == "12.4.0" and not info.get("StartupWizardCompleted"):
-                    break
+                if info.get("Version") == "12.4.0":
+                    if self.token and info.get("StartupWizardCompleted"):
+                        self.wait_for(3)
+                        print("PASS local server restored")
+                        return
+                    if not self.token and not info.get("StartupWizardCompleted"):
+                        break
             except RuntimeError:
                 pass
             time.sleep(.25)
@@ -188,13 +193,18 @@ def local_server():
         args = [exe, "--nowebclient", "--nonetchange", "--datadir", tmp / "data",
                 "--cachedir", tmp / "cache", "--configdir", tmp / "config", "--logdir", tmp / "logs",
                 "--ffmpeg", exe.parent / "ffmpeg.exe"]
-        with subprocess.Popen(args, cwd=exe.parent, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              creationflags=subprocess.CREATE_NO_WINDOW) as proc:
-            try:
-                server.initialize(proc)
-                yield server
-            finally:
+        def start():
+            server.proc = subprocess.Popen(args, cwd=exe.parent, env=env, stdin=subprocess.DEVNULL,
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                           creationflags=subprocess.CREATE_NO_WINDOW)
+            server.initialize(server.proc)
+        server.start = start
+        try:
+            start()
+            yield server
+        finally:
+            proc = getattr(server, "proc", None)
+            if proc is not None:
                 if proc.poll() is None:
                     if server.token:
                         try:
@@ -256,10 +266,17 @@ if __name__ == "__main__":
             shots = TARGET / ("ui-" + args.scale)
             shots.mkdir(exist_ok=True)
             env.update(LOCAL_UI_SCREENSHOTS=str(shots), SLINT_SCALE_FACTOR=args.scale)
-            for attempt in range(2):
+            for attempt in range(3):
+                if attempt == 1:
+                    server.request("POST", "/System/Shutdown")
+                    server.proc.wait(timeout=10)
+                    env["LOCAL_TEST_OFFLINE"] = "1"
+                elif attempt == 2:
+                    del env["LOCAL_TEST_OFFLINE"]
+                    server.start()
                 with subprocess.Popen([ui_test, "gui::tests::window_with_temporary_jellyfin",
                                        "--exact", "--ignored", "--nocapture"], env=env) as test:
-                    if attempt:
+                    if attempt == 2:
                         deadline = time.monotonic() + 85
                         while not (client / "seed-request").exists() and test.poll() is None:
                             if time.monotonic() > deadline:
@@ -279,6 +296,9 @@ if __name__ == "__main__":
                     print(f"Favorite count at shutdown: server={likes}, cache={cached}")
                     if likes != 1 or cached != 1:
                         raise RuntimeError("favorite lost during playback")
+            if any((client / "data").iterdir()) or any((client / "cache").iterdir()):
+                raise RuntimeError("account data survived logout")
+            print("PASS login, offline catalog, reconnect, SMTC, logout and process shutdown")
             raise SystemExit(0)
         cmd = ["cargo", "test", "--locked", "-p", "jellyfin-music-core", "--test",
                "local", "--", "--ignored"]

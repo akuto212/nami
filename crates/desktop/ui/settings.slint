@@ -45,39 +45,39 @@ export component SettingsPage inherits Rectangle {
         body := Rectangle {
             x: max(20px,(root.width - self.width)/2); y: 0px; width: min(540px,root.width - 52px);
             height: sections.y + sections.height + 80px;
-            Label {x: 0px; y: 0px; text: "Настройки"; height: 36px; font-size: 26px; font-weight: 600;}
-            Title {y: 56px; text: "Внешний вид";}
-            for theme[i] in ["Системная","Тёмная","Светлая"]: Button {
+            Label {x: 0px; y: 0px; text: Style.local("Настройки", "Settings"); height: 36px; font-size: 26px; font-weight: 600;}
+            Title {y: 56px; text: Style.local("Внешний вид", "Appearance");}
+            for theme[i] in [Style.local("Системная", "System"),Style.local("Тёмная", "Dark"),Style.local("Светлая", "Light")]: Button {
                 x: i*parent.width/3; y: 94px; height: 36px; width: parent.width/3 - 2px;
                 label: theme; show-label: true; active: Style.theme == i;
                 clicked => {Prefs.change("theme","" + i);}
             }
-            for name[i] in ["Фиолетовый","Синий","Зелёный","Красный","Оранжевый","Серый"]: Button {
+            for name[i] in [Style.local("Фиолетовый", "Violet"),Style.local("Синий", "Blue"),Style.local("Зелёный", "Green"),Style.local("Красный", "Red"),Style.local("Оранжевый", "Orange"),Style.local("Серый", "Gray")]: Button {
                 label: name; height: 28px; width: 28px; x: i*39px; y: 148px;
                 border-radius: 14px;
                 background: [#8b6dcc,#5081c7,#4d9876,#cc6377,#cc8648,#878792][i];
                 if Style.accent-index == i: Image {width: 18px; height: 18px; source: @image-url("../../../assets/lucide/check.svg"); colorize: #fff;}
                 clicked => {Prefs.change("accent","" + i);}
             }
-            Title {y: 212px; text: "Синхронизация";}
+            Title {y: 212px; text: Style.local("Синхронизация", "Sync");}
             Label {x: 0px; y: 244px; width: parent.width; height: 38px; wrap: word-wrap; color: Style.muted; text: Prefs.status;}
-            Button {x: 0px; y: 288px; width: 204px; height: 36px; label: "Обновить медиатеку";
+            Button {x: 0px; y: 288px; width: 204px; height: 36px; label: Style.local("Обновить медиатеку", "Sync library");
                 enabled: !Prefs.syncing; show-label: true; active: true; clicked => {Prefs.change("refresh","");}}
-            Title {y: 356px; text: "Библиотеки Jellyfin";}
-            if Prefs.libraries.length == 0: Label {x: 0px; y: 396px; width: parent.width; text: "Нет доступных библиотек"; color: Style.muted; height: 32px;}
+            Title {y: 356px; text: Style.local("Библиотеки Jellyfin", "Jellyfin libraries");}
+            if Prefs.libraries.length == 0: Label {x: 0px; y: 396px; width: parent.width; text: Style.local("Нет доступных библиотек", "No libraries available"); color: Style.muted; height: 32px;}
             for lib[i] in Prefs.libraries: Switch {
                 x: 0px; width: parent.width; y: 394px + 36px*i; item: lib; option: "library";
             }
             sections := Rectangle {
                 x: 0px; y: 426px + 36px*max(1,Prefs.libraries.length); width: parent.width;
                 height: 38px + 36px*Prefs.sections.length;
-                Title {y: 0px; text: "Разделы меню";}
+                Title {y: 0px; text: Style.local("Разделы меню", "Menu sections");}
                 for node[i] in Prefs.sections: Switch {
                     x: 0px; width: parent.width; y: 38px + 36px*i; item: node; option: "section";
                 }
             }
             Button {x: 0px; width: min(parent.width,240px); height: 38px; y: sections.y + sections.height + 22px;
-                label: "Выйти и сменить аккаунт"; show-label: true; subtle: true; clicked => {Prefs.logout();}}
+                label: Style.local("Выйти и сменить аккаунт", "Sign out and switch account"); show-label: true; subtle: true; clicked => {Prefs.logout();}}
         }
     }
 }

@@ -1,6 +1,7 @@
 //! Native Slint window. The UI holds presentation data and forwards intents.
 mod audio;
 mod library;
+mod platform;
 mod preferences;
 #[cfg(test)]
 mod tests;
@@ -24,10 +25,14 @@ use std::{sync::Arc, time::Duration};
 use tokio::{sync::mpsc, task::JoinHandle};
 slint::include_modules!();
 
+fn tr(ru: &'static str, en: &'static str) -> &'static str {
+    if platform::russian() { ru } else { en }
+}
+
 enum Intent {
     Login(String, String, String),
     Logout,
-    Quit,
+    Quit(Option<platform::Geometry>),
     Refresh,
     Wave,
     Library(library::Action),
@@ -42,6 +47,7 @@ enum Intent {
 
 #[derive(Clone)]
 struct View {
+    media: std::sync::Weak<std::sync::OnceLock<platform::Media>>,
     ui: slint::Weak<AppWindow>,
     tx: mpsc::Sender<Intent>,
 }
@@ -54,7 +60,10 @@ impl View {
     }
     fn send(&self, msg: Intent) {
         if self.tx.try_send(msg).is_err() {
-            self.error("Команда не выполнена. Попробуйте ещё раз.")
+            self.error(tr(
+                "Команда не выполнена. Попробуйте ещё раз.",
+                "Command failed. Please try again.",
+            ))
         }
     }
     fn track(&self, key: Option<u64>) {
@@ -120,21 +129,25 @@ fn display(view: &View, snap: &Snapshot, queue: &Queue, file: Option<&Original>,
         .or(snap.codec.as_deref())
         .unwrap_or("—")
         .to_uppercase();
-    let rate = |v: Option<u32>| v.map_or("неизвестно".to_string(), |n| format!("{n} Гц"));
+    let rate = |v: Option<u32>| {
+        v.map_or(tr("неизвестно", "unknown").to_string(), |n| {
+            format!("{n} {}", tr("Гц", "Hz"))
+        })
+    };
     let container = file.and_then(Original::container).unwrap_or("—");
     let source_channels = audio.and_then(|v| v.channels).map_or_else(
         || snap.source.channels.clone().unwrap_or_else(|| "—".into()),
-        |n| format!("{n} кан."),
+        |n| format!("{n} {}", tr("кан.", "ch")),
     );
     let input = rate(audio.and_then(|v| v.sample_rate));
     let decoded = rate(snap.source.rate);
     let decoder = snap.codec.as_deref().unwrap_or("—");
     let bits = audio
         .and_then(|v| v.bit_depth)
-        .map_or("—".to_string(), |n| format!("{n} бит"));
-    let bitrate = audio
-        .and_then(|v| v.bit_rate)
-        .map_or("—".to_string(), |n| format!("{} кбит/с", n / 1000));
+        .map_or("—".to_string(), |n| format!("{n} {}", tr("бит", "bit")));
+    let bitrate = audio.and_then(|v| v.bit_rate).map_or("—".to_string(), |n| {
+        format!("{} {}", n / 1000, tr("кбит/с", "kbps"))
+    });
     let output = rate(snap.output.rate);
     let format = snap.output.sample.as_deref().unwrap_or("—");
     let channels = snap.output.channels.as_deref().unwrap_or("—");
@@ -142,19 +155,27 @@ fn display(view: &View, snap: &Snapshot, queue: &Queue, file: Option<&Original>,
     let method = if snap.direct_play == Some(true) && file.is_some() {
         "Direct Play"
     } else if snap.state == State::Error {
-        "ошибка"
+        tr("ошибка", "error")
     } else {
-        "неизвестно"
+        tr("неизвестно", "unknown")
     };
+    let output_label = tr("Вывод", "Output");
+    let gain = tr("ReplayGain выключен", "ReplayGain off");
     let details = format!(
-        "Jellyfin · {codec} ({container}) · {method}\n{input} · {bits} · {bitrate} · {source_channels}\nMPV · {decoder} · {decoded}\n\nВывод · {driver}\n{output} · {format} · {channels}\nReplayGain выключен"
+        "Jellyfin · {codec} ({container}) · {method}\n{input} · {bits} · {bitrate} · {source_channels}\nMPV · {decoder} · {decoded}\n\n{output_label} · {driver}\n{output} · {format} · {channels}\n{gain}"
     );
     let duration = snap.duration.map_or_else(|| "—".into(), clock);
     let (volume, muted, loaded) = (snap.volume as f32, snap.muted, queue.current().is_some());
     let state = snap.state;
     update_time(view, snap);
+    let media = view.media.clone();
     view.show(move |ui| {
         let p = ui.global::<Playback>();
+        if let Some(owner) = media.upgrade()
+            && let Some(media) = owner.get()
+        {
+            let _ = media.state(loaded, state);
+        }
         p.set_loaded(loaded);
         p.set_playing(playing && !matches!(state, State::Idle | State::Error));
         p.set_wave(wave);
@@ -166,8 +187,9 @@ fn display(view: &View, snap: &Snapshot, queue: &Queue, file: Option<&Original>,
         p.set_codec(codec.into());
         p.set_details(details.into());
         if state == State::Recovering {
-            ui.set_error("Восстановление соединения…".into());
-        } else if ui.get_error() == "Восстановление соединения…" {
+            ui.set_error(tr("Восстановление соединения…", "Reconnecting…").into());
+        } else if ui.get_error() == tr("Восстановление соединения…", "Reconnecting…")
+        {
             ui.set_error("".into());
         }
     });
@@ -175,18 +197,37 @@ fn display(view: &View, snap: &Snapshot, queue: &Queue, file: Option<&Original>,
 
 fn error_text(error: Error) -> &'static str {
     match error {
-        Error::Address => "Укажите HTTPS-адрес сервера Jellyfin",
-        Error::Transport | Error::Unavailable => {
-            "Нет соединения. Проверьте адрес, сеть и сертификат TLS."
-        }
-        Error::Credentials => "Проверьте имя пользователя и пароль",
-        Error::Expired => "Сессия истекла. Войдите снова.",
-        Error::Vault => "Хранилище учётных данных Windows недоступно",
-        Error::Denied => "Нет доступа к этому объекту",
-        Error::Missing => "Трек недоступен",
-        Error::Storage => "Не удалось обратиться к локальным данным",
-        Error::Protocol => "Неожиданный ответ Jellyfin",
-        Error::Cancelled => "Операция отменена",
+        Error::Address => tr(
+            "Укажите HTTPS-адрес сервера Jellyfin",
+            "Enter the HTTPS address of your Jellyfin server",
+        ),
+        Error::Transport | Error::Unavailable => tr(
+            "Нет соединения. Проверьте адрес, сеть и сертификат TLS.",
+            "Connection failed. Check the address, network and TLS certificate.",
+        ),
+        Error::Credentials => tr(
+            "Проверьте имя пользователя и пароль",
+            "Check your username and password",
+        ),
+        Error::Expired => tr(
+            "Сессия истекла. Войдите снова.",
+            "Session expired. Please sign in again.",
+        ),
+        Error::Vault => tr(
+            "Хранилище учётных данных Windows недоступно",
+            "Windows Credential Manager is unavailable",
+        ),
+        Error::Denied => tr("Нет доступа к этому объекту", "Access denied"),
+        Error::Missing => tr("Трек недоступен", "Track unavailable"),
+        Error::Storage => tr(
+            "Не удалось обратиться к локальным данным",
+            "Cannot access local data",
+        ),
+        Error::Protocol => tr(
+            "Неожиданный ответ Jellyfin",
+            "Unexpected response from Jellyfin",
+        ),
+        Error::Cancelled => tr("Операция отменена", "Operation canceled"),
     }
 }
 
@@ -289,6 +330,57 @@ impl Connected {
             lyric_job: None,
         })
     }
+    async fn logout(self, view: &View, paths: &Paths, settings: &mut Settings) {
+        let result = self.stop(true).await;
+        let media = view.media.clone();
+        let deletion = paths.forget(settings);
+        view.show(move |ui| {
+            ui.set_signed_in(false);
+            if let Some(owner) = media.upgrade()
+                && let Some(media) = owner.get()
+            {
+                let _ = media.clear();
+            }
+            ui.set_user("".into());
+            ui.set_synced(false);
+            ui.global::<Prefs>().set_libraries(ModelRc::default());
+            ui.global::<Library>().set_choices(ModelRc::default());
+            ui.set_busy(false);
+            ui.global::<Library>().set_rows(ModelRc::default());
+            ui.global::<Library>().set_term("".into());
+            ui.global::<Library>().set_heading(LibraryRow::default());
+            ui.set_lyrics(ModelRc::default());
+            ui.set_upcoming(ModelRc::default());
+            let p = ui.global::<Playback>();
+            p.set_loaded(false);
+            p.set_playing(false);
+            p.set_liked(false);
+            p.set_track_key("".into());
+            p.set_title("".into());
+            p.set_artist("".into());
+            p.set_ambient(Color::default());
+            p.set_codec("".into());
+            p.set_details("".into());
+            p.set_seconds(0.);
+            p.set_progress(0.);
+            ui.global::<Library>().set_count(0);
+            ui.global::<Library>().set_problem("".into());
+            ui.global::<Prefs>().set_status("".into());
+            ui.global::<Upcoming>().set_count(0);
+            ui.set_page(0);
+            ui.set_nav(false);
+            p.set_cover(Image::default());
+            p.set_queue_open(false);
+            ui.set_error(
+                result
+                    .and(deletion)
+                    .err()
+                    .map(error_text)
+                    .unwrap_or_default()
+                    .into(),
+            );
+        });
+    }
     async fn stop(self, logout: bool) -> Result<()> {
         self.watcher.abort();
         drop(self.browser);
@@ -300,11 +392,11 @@ impl Connected {
             task.abort()
         }
         self.worker.shutdown().await;
-        self.db.close().await?;
+        let closed = self.db.close().await;
         if logout {
             self.session.logout().await?
         }
-        Ok(())
+        closed
     }
     async fn metadata(&mut self, view: &View, key: Option<u64>) -> Result<()> {
         self.current = key;
@@ -316,8 +408,15 @@ impl Connected {
         let name = artist(&item);
         let title = item.name.clone();
         let liked = item.favorite();
+        let album = item.album.clone().unwrap_or_default();
+        let media = view.media.clone();
         view.show(move |ui| {
             let p = ui.global::<Playback>();
+            if let Some(owner) = media.upgrade()
+                && let Some(media) = owner.get()
+            {
+                let _ = media.track(&title, &name, &album);
+            }
             p.set_track_key(key.to_string().into());
             p.set_artist(name.into());
             p.set_title(title.into());
@@ -339,6 +438,7 @@ impl Connected {
             let (id, tag) = (id.clone(), tag.clone());
             let art = self.art.clone();
             let ui = view.ui.clone();
+            let media = view.media.clone();
             self.cover = Some(tokio::spawn(async move {
                 let Ok(pixels) = art.get(&id, &tag, 408).await else {
                     return;
@@ -357,10 +457,19 @@ impl Connected {
                     pixels.width(),
                     pixels.height(),
                 );
+                let thumbnail = tokio::task::spawn_blocking(move || platform::thumbnail(&pixels))
+                    .await
+                    .ok()
+                    .flatten();
                 let _ = ui.upgrade_in_event_loop(move |ui| {
                     let p = ui.global::<Playback>();
                     if p.get_track_key().as_str() != key.to_string() {
                         return;
+                    }
+                    if let (Some(owner), Some(image)) = (media.upgrade(), thumbnail)
+                        && let Some(media) = owner.get()
+                    {
+                        let _ = media.cover(image);
                     }
                     p.set_cover(Image::from_rgba8(buffer));
                     p.set_ambient(Color::from_argb_u8(33, r, g, b));
@@ -404,7 +513,7 @@ impl Connected {
                         text: other
                             .err()
                             .map(error_text)
-                            .unwrap_or("Текст не найден")
+                            .unwrap_or(tr("Текст не найден", "No lyrics found"))
                             .into(),
                         seconds: -1.,
                     }],
@@ -420,7 +529,10 @@ impl Connected {
             Intent::Wave => {
                 let ids = self.db.wave_ids().await?;
                 if ids.is_empty() {
-                    view.error("В выбранных библиотеках нет треков");
+                    view.error(tr(
+                        "В выбранных библиотеках нет треков",
+                        "No tracks in the selected libraries",
+                    ));
                     return Ok(());
                 }
                 Request::Start(Queue::wave(ids))
@@ -498,7 +610,13 @@ async fn coordinator(
     }
     while let Some(event) = rx.recv().await {
         match event {
-            Intent::Quit => break,
+            Intent::Quit(geometry) => {
+                if geometry.is_some() && geometry != settings.geometry {
+                    settings.geometry = geometry;
+                    let _ = paths.save(&settings);
+                }
+                break;
+            }
             Intent::Login(base, user, password) if connected.is_none() => {
                 let login = async {
                     let client = Client::new(base.trim(), &settings.device, root.as_deref())?;
@@ -519,33 +637,7 @@ async fn coordinator(
             }
             Intent::Logout => {
                 if let Some(c) = connected.take() {
-                    let result = c.stop(true).await;
-                    let deletion = paths.forget(&mut settings);
-                    view.show(move |ui| {
-                        ui.set_signed_in(false);
-                        ui.set_user("".into());
-                        ui.set_synced(false);
-                        ui.global::<Prefs>().set_libraries(ModelRc::default());
-                        ui.global::<Library>().set_choices(ModelRc::default());
-                        ui.set_busy(false);
-                        ui.global::<Library>().set_rows(ModelRc::default());
-                        ui.global::<Library>().set_term("".into());
-                        ui.global::<Library>().set_heading(LibraryRow::default());
-                        ui.set_lyrics(ModelRc::default());
-                        ui.set_upcoming(ModelRc::default());
-                        let p = ui.global::<Playback>();
-                        p.set_loaded(false);
-                        p.set_cover(Image::default());
-                        p.set_queue_open(false);
-                        ui.set_error(
-                            result
-                                .and(deletion)
-                                .err()
-                                .map(error_text)
-                                .unwrap_or_default()
-                                .into(),
-                        );
-                    });
+                    c.logout(&view, &paths, &mut settings).await;
                 }
             }
             event => {
@@ -575,12 +667,8 @@ async fn coordinator(
                 if let Err(error) = result {
                     if error == Error::Expired {
                         if let Some(c) = connected.take() {
-                            let _ = c.stop(true).await;
+                            c.logout(&view, &paths, &mut settings).await;
                         }
-                        view.show(|ui| {
-                            ui.set_signed_in(false);
-                            ui.set_busy(false);
-                        });
                     }
                     if error != Error::Cancelled {
                         view.error(error_text(error));
@@ -682,17 +770,59 @@ fn launch(
         .enable_all()
         .build()?;
     let (tx, rx) = mpsc::channel(64);
-    let view = View {
-        ui: ui.as_weak(),
-        tx: tx.clone(),
-    };
     let style = ui.global::<Style>();
     style.set_theme(settings.theme as i32);
     style.set_accent_index(settings.accent as i32);
+    style.set_motion(platform::motion());
+    style.set_russian(platform::russian());
+    let _apartment = platform::Apartment::ui()?;
+    ui.show()?;
+    let closing = Arc::new(std::sync::OnceLock::new());
+    let position = closing.clone();
+    let media = Arc::new(std::sync::OnceLock::new());
+    let owner = media.clone();
+    let window = ui.as_weak();
+    let sender = tx.clone();
+    let saved = settings.geometry;
+    let (ready, wait) = tokio::sync::oneshot::channel();
+    // Winit creates the HWND during the first turn of the event loop.
+    slint::invoke_from_event_loop(move || {
+        let Some(ui) = window.upgrade() else { return };
+        if let Ok(hwnd) = platform::hwnd(&ui) {
+            if let Some(saved) = saved {
+                let _ = platform::restore(hwnd, saved);
+            }
+            ui.window().on_close_requested(move || {
+                let _ = position.set(platform::geometry(hwnd));
+                slint::CloseRequestResponse::HideWindow
+            });
+            match platform::Media::attach(hwnd, sender) {
+                Ok(media) => {
+                    let _ = owner.set(media);
+                }
+                Err(error) => {
+                    eprintln!("SMTC unavailable ({:?})", error.code());
+                }
+            }
+        } else {
+            eprintln!("Native window unavailable");
+        }
+        let _ = ready.send(());
+    })?;
+    let view = View {
+        media: Arc::downgrade(&media),
+        ui: ui.as_weak(),
+        tx: tx.clone(),
+    };
     wire(&ui, &view);
-    let job = runtime.spawn(coordinator(view, rx, paths, settings, root));
+    let job = runtime.spawn(async move {
+        if wait.await.is_ok() {
+            coordinator(view, rx, paths, settings, root).await
+        }
+    });
     let result = ui.run();
-    let _ = tx.blocking_send(Intent::Quit);
+    drop(media);
+    let _ = tx.blocking_send(Intent::Quit(closing.get().copied().flatten()));
     runtime.block_on(job)?;
     runtime.shutdown_timeout(Duration::from_secs(2));
     result?;

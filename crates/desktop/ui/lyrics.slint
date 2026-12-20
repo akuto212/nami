@@ -44,7 +44,7 @@ export component LyricsPage inherits Rectangle {
     if root.manual && root.timed: Button {
         width: min(230px,root.width - 24px); height: 36px;
         x: (parent.width - self.width)/2; y: parent.height - 46px;
-        label: "К текущей строке"; show-label: true; active: true;
+        label: Style.local("К текущей строке", "Back to current line"); show-label: true; active: true;
         clicked => {root.manual=false;root.center-line();}
     }
 }

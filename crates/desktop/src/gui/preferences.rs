@@ -1,16 +1,18 @@
 use super::*;
 use jellyfin_music_core::settings::{Accent, Section, Theme};
 
-const SECTIONS: [(Section, &str); 8] = [
-    (Section::Tracks, "Треки"),
-    (Section::Albums, "Альбомы"),
-    (Section::Artists, "Исполнители"),
-    (Section::Favorites, "Избранное"),
-    (Section::Playlists, "Плейлисты"),
-    (Section::Search, "Поиск"),
-    (Section::Lyrics, "Текст"),
-    (Section::Queue, "Очередь"),
-];
+fn sections() -> [(Section, &'static str); 8] {
+    [
+        (Section::Tracks, tr("Треки", "Tracks")),
+        (Section::Albums, tr("Альбомы", "Albums")),
+        (Section::Artists, tr("Исполнители", "Artists")),
+        (Section::Favorites, tr("Избранное", "Favorites")),
+        (Section::Playlists, tr("Плейлисты", "Playlists")),
+        (Section::Search, tr("Поиск", "Search")),
+        (Section::Lyrics, tr("Текст", "Lyrics")),
+        (Section::Queue, tr("Очередь", "Queue")),
+    ]
+}
 pub(super) fn wire(ui: &AppWindow, v: &View) {
     let prefs = ui.global::<Prefs>();
     let view = v.clone();
@@ -19,7 +21,7 @@ pub(super) fn wire(ui: &AppWindow, v: &View) {
     prefs.on_logout(move || view.send(Intent::Logout));
 }
 pub(super) fn apply(view: &View, settings: &Settings, sync: &Synchronizer) {
-    let sections = SECTIONS.map(|(key, name)| (name, !settings.hidden.contains(&key)));
+    let sections = sections().map(|(key, name)| (name, !settings.hidden.contains(&key)));
     let (theme, accent) = (settings.theme as i32, settings.accent as i32);
     let libraries: Vec<_> = sync
         .libraries()
@@ -68,9 +70,11 @@ pub(super) fn status(view: &View, state: Status) {
         prefs.set_syncing(matches!(state, Status::Running(_)));
         prefs.set_status(
             match state {
-                Status::Running(_) => "Обновление медиатеки…",
-                Status::Finished(_, Ok(())) => "Медиатека обновлена",
-                Status::Finished(_, Err(Error::Cancelled)) => "Обновление медиатеки…",
+                Status::Running(_) => tr("Обновление медиатеки…", "Syncing library…"),
+                Status::Finished(_, Ok(())) => tr("Медиатека обновлена", "Library up to date"),
+                Status::Finished(_, Err(Error::Cancelled)) => {
+                    tr("Обновление медиатеки…", "Syncing library…")
+                }
                 Status::Finished(_, Err(e)) => error_text(e),
             }
             .into(),
@@ -106,7 +110,7 @@ pub(super) fn change(
             .ok_or(Error::Protocol)?
         }
         "section" => {
-            let section = SECTIONS.get(i).ok_or(Error::Protocol)?.0;
+            let section = sections().get(i).ok_or(Error::Protocol)?.0;
             if !next.hidden.remove(&section) {
                 next.hidden.insert(section);
             }

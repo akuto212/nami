@@ -57,8 +57,8 @@ export component AppWindow inherits Window {
         width: 368px; height: 244px;
         Rectangle {
             background: Style.surface; border-radius: 12px;
-            Label {x: 24px; y: 18px; width: 244px; height: 26px; font-size: 18px; font-weight: 600; text: "Качество звука";}
-            Button {x: 324px; y: 12px; height: 32px; width: 32px; icon: @image-url("../../../assets/lucide/x.svg"); label: "Закрыть"; clicked => {quality.close();}}
+            Label {x: 24px; y: 18px; width: 244px; height: 26px; font-size: 18px; font-weight: 600; text: Style.local("Качество звука", "Audio quality");}
+            Button {x: 324px; y: 12px; height: 32px; width: 32px; icon: @image-url("../../../assets/lucide/x.svg"); label: Style.local("Закрыть", "Close"); clicked => {quality.close();}}
             Label {x: 24px; y: 54px; width: 320px; height: 174px; vertical-alignment: top; text: Playback.details; wrap: word-wrap; font-size: 13px;}
         }
     }
@@ -69,87 +69,118 @@ export component AppWindow inherits Window {
         }
     }
 
-    if root.signed-in: shell := Rectangle {
-        y: 0px;
-        height: parent.height - (root.page != 0 ? 68px : 0px);
-        Rectangle {
-            x: root.nav-space; width: parent.width - root.nav-space - root.queue-space;
-            clip: true;
-            if root.page == 0 && (!Prefs.no-library || Playback.loaded): Wave {}
-            if root.page == 0 && Prefs.no-library && !Playback.loaded: Button {
-                width: min(250px,parent.width - 22px); height: 42px; primary: true; show-label: true;
-                label: "Выбрать библиотеки"; clicked => {root.go(8);}
+    function toggle-nav() {if (!root.nav && root.width < 866px){Playback.queue-open=false;} root.nav = !root.nav;}
+    changed signed-in => { if self.signed-in { shortcuts.focus(); } }
+    changed page => { if self.signed-in && self.page != 7 { shortcuts.focus(); } }
+    shortcuts := FocusScope {
+        enabled: root.signed-in;
+        width: root.width; height: root.height;
+        capture-key-pressed(ev) => {
+            if (!root.signed-in || (root.page == 7 && Library.typing) || ev.modifiers.alt || ev.modifiers.shift || ev.modifiers.meta) { return reject; }
+            if (ev.modifiers.control) {
+                if (ev.text == "b" || ev.text == "и") { root.toggle-nav(); }
+                else if (ev.text == "q" || ev.text == "й") { root.toggle-queue(); }
+                else if (ev.text == "f" || ev.text == "а") { root.go(7); }
+                else if (ev.text == "," || ev.text == "б") { root.go(8); }
+                else if (ev.text == "r" || ev.text == "к") { Playback.command("refresh",0); }
+                else if (Playback.loaded && (ev.text == "l" || ev.text == "д")) { root.show-lyrics(); }
+                else if (Playback.loaded && ev.text == Key.LeftArrow) { Playback.command("prev",0); }
+                else if (Playback.loaded && ev.text == Key.RightArrow) { Playback.command("next",0); }
+                else { return reject; }
+                return accept;
             }
-            if root.page == 8: SettingsPage {}
-            if root.page == 1 || (root.page >= 3 && root.page != 8): Collection {page: root.page;}
-            if root.page == 2: LyricsPage {lines: root.lyrics; active: root.active-line;}
-            if root.error != "": Label {x: 64px; y: 8px; width: parent.width - 128px; height: 32px; horizontal-alignment: center;
-                font-size: 12px; color: Style.muted; text: root.error; }
+            if (ev.text == Key.Escape) {
+                if (Playback.queue-open) { root.toggle-queue(); }
+                else if (root.nav) { root.toggle-nav(); }
+                else if (root.page == 2) { Library.action("back",Library.heading); }
+                else { return reject; }
+                return accept;
+            }
+            if (ev.text == " " && Playback.loaded) { Playback.command("toggle",0); return accept; }
+            return reject;
         }
-        Rectangle {
-            x: 0px; width: root.nav-space; clip: true; background: Style.surface;
-            if root.nav-space > 0px: VerticalLayout {
-                x: 12px; width: 170px; padding-top: 56px; padding-bottom: 10px; spacing: root.height < 550px ? 0px : 4px;
-                Button { label: "Моя волна"; show-label: true; width: 170px; height: 34px; active: root.page == 0;
-                    icon: @image-url("../../../assets/lucide/audio-lines.svg"); clicked => {root.go(0);} }
-                for node[i] in Prefs.sections: Rectangle {
-                    height: node.selected ? 34px : 0px;
-                    if node.selected: Button {
-                        width: parent.width; height: 34px; label: node.title; show-label: true;
-                        icon: [@image-url("../../../assets/lucide/list.svg"), @image-url("../../../assets/lucide/disc-3.svg"),
-                            @image-url("../../../assets/lucide/users.svg"), @image-url("../../../assets/lucide/heart.svg"),
-                            @image-url("../../../assets/lucide/library.svg"), @image-url("../../../assets/lucide/search.svg"),
-                            @image-url("../../../assets/lucide/mic-vocal.svg"),@image-url("../../../assets/lucide/list-music.svg")][i];
-                        enabled: i < 6 || Playback.loaded;
-                        active: i == 7 ? Playback.queue-open : root.page == [1,3,4,5,6,7,2,0][i];
-                        clicked => { if i == 7 {Playback.toggle-queue();} else {root.go([1,3,4,5,6,7,2,0][i]);} }
-                    }
+        if root.signed-in: shell := Rectangle {
+            y: 0px;
+            height: parent.height - (root.page != 0 ? 68px : 0px);
+            Rectangle {
+                x: root.nav-space; width: parent.width - root.nav-space - root.queue-space;
+                clip: true;
+                if root.page == 0 && (!Prefs.no-library || Playback.loaded): Wave {}
+                if root.page == 0 && Prefs.no-library && !Playback.loaded: Button {
+                    width: min(250px,parent.width - 22px); height: 42px; primary: true; show-label: true;
+                    label: Style.local("Выбрать библиотеки", "Choose libraries"); clicked => {root.go(8);}
                 }
-                Rectangle {}
-                Button { label: "Настройки"; show-label: true; width: 170px; height: 34px; active: root.page == 8;
-                    icon: @image-url("../../../assets/lucide/settings.svg"); clicked => {root.go(8);} }
+                if root.page == 8: SettingsPage {}
+                if root.page == 1 || (root.page >= 3 && root.page != 8): Collection {page: root.page;}
+                if root.page == 2: LyricsPage {lines: root.lyrics; active: root.active-line;}
+                if root.error != "": Label {x: 64px; y: 8px; width: parent.width - 128px; height: 32px; horizontal-alignment: center;
+                    font-size: 12px; color: Style.muted; text: root.error; }
+            }
+            Rectangle {
+                x: 0px; width: root.nav-space; clip: true; background: Style.surface;
+                if root.nav-space > 0px: VerticalLayout {
+                    x: 12px; width: 170px; padding-top: 56px; padding-bottom: 10px; spacing: root.height < 550px ? 0px : 4px;
+                    Button { label: Style.local("Моя волна", "My Wave"); show-label: true; width: 170px; height: 34px; active: root.page == 0;
+                        icon: @image-url("../../../assets/lucide/audio-lines.svg"); clicked => {root.go(0);} }
+                    for node[i] in Prefs.sections: Rectangle {
+                        height: node.selected ? 34px : 0px;
+                        if node.selected: Button {
+                            width: parent.width; height: 34px; label: node.title; show-label: true;
+                            icon: [@image-url("../../../assets/lucide/list.svg"), @image-url("../../../assets/lucide/disc-3.svg"),
+                                @image-url("../../../assets/lucide/users.svg"), @image-url("../../../assets/lucide/heart.svg"),
+                                @image-url("../../../assets/lucide/library.svg"), @image-url("../../../assets/lucide/search.svg"),
+                                @image-url("../../../assets/lucide/mic-vocal.svg"),@image-url("../../../assets/lucide/list-music.svg")][i];
+                            enabled: i < 6 || Playback.loaded;
+                            active: i == 7 ? Playback.queue-open : root.page == [1,3,4,5,6,7,2,0][i];
+                            clicked => { if i == 7 {Playback.toggle-queue();} else {root.go([1,3,4,5,6,7,2,0][i]);} }
+                        }
+                    }
+                    Rectangle {}
+                    Button { label: Style.local("Настройки", "Settings"); show-label: true; width: 170px; height: 34px; active: root.page == 8;
+                        icon: @image-url("../../../assets/lucide/settings.svg"); clicked => {root.go(8);} }
+                }
+            }
+            if root.queue-space > 0px: QueuePanel {
+                width: root.queue-space; x: parent.width - self.width; items: root.upcoming;
+            }
+            Button {
+                x: 12px; y: 12px; width: 36px; height: 36px;
+                icon: @image-url("../../../assets/lucide/menu.svg"); label: Style.local("Меню", "Menu"); size: 20px;
+                clicked => {root.toggle-nav();}
+            }
+            if root.page != 0: Button {
+                x: max(52px,root.nav-space + 12px); y: 12px; width: 36px; height: 36px;
+                icon: @image-url("../../../assets/lucide/arrow-left.svg"); label: Style.local("Назад", "Back"); clicked => {Library.action("back",Library.heading);}
             }
         }
-        if root.queue-space > 0px: QueuePanel {
-            width: root.queue-space; x: parent.width - self.width; items: root.upcoming;
+        if root.signed-in && root.page != 0 && Playback.loaded: MiniBar { y: root.height - self.height; }
+        if root.signed-in && root.page != 0 && !Playback.loaded: Rectangle {
+            y: root.height - 68px; height: 68px; background: Style.surface;
+            Label {text: Style.local("Нет воспроизведения", "Nothing playing"); horizontal-alignment: center; color: Style.muted; font-size: 13px;}
         }
-        Button {
-            x: 12px; y: 12px; width: 36px; height: 36px;
-            icon: @image-url("../../../assets/lucide/menu.svg"); label: "Меню"; size: 20px;
-            clicked => {if (!root.nav && root.width < 866px){Playback.queue-open=false;} root.nav = !root.nav;}
-        }
-        if root.page != 0: Button {
-            x: max(52px,root.nav-space + 12px); y: 12px; width: 36px; height: 36px;
-            icon: @image-url("../../../assets/lucide/arrow-left.svg"); label: "Назад"; clicked => {Library.action("back",Library.heading);}
-        }
-    }
-    if root.signed-in && root.page != 0 && Playback.loaded: MiniBar { y: root.height - self.height; }
-    if root.signed-in && root.page != 0 && !Playback.loaded: Rectangle {
-        y: root.height - 68px; height: 68px; background: Style.surface;
-        Label {text: "Нет воспроизведения"; horizontal-alignment: center; color: Style.muted; font-size: 13px;}
     }
     if !root.signed-in: Rectangle {
         width: min(348px,parent.width - 64px);
         height: 408px;
         x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
-        Label { x: 0px; y: 0px; height: 38px; text: "Вход в Jellyfin"; font-size: 28px; font-weight: 600; }
+        Label { x: 0px; y: 0px; height: 38px; text: Style.local("Вход в Jellyfin", "Sign in to Jellyfin"); font-size: 28px; font-weight: 600; }
         address := Field {
-            y: 64px; caption: "Сервер"; hint: "https://"; value <=> root.server;
+            y: 64px; caption: Style.local("Сервер", "Server"); hint: "https://"; value <=> root.server;
             submitted => {user-name.focus();}
         }
         user-name := Field {
-            y: 146px; caption: "Имя пользователя"; value <=> root.user;
+            y: 146px; caption: Style.local("Имя пользователя", "Username"); value <=> root.user;
             submitted => {pass.focus();}
         }
         pass := Field {
-            y: 228px; caption: "Пароль"; secret: true; value <=> root.password;
+            y: 228px; caption: Style.local("Пароль", "Password"); secret: true; value <=> root.password;
             submitted => {root.submit();}
         }
         Button {
             y: 320px; height: 42px; width: parent.width;
             primary: true; show-label: true;
             enabled: !root.busy && root.server != "" && root.user != "";
-            label: root.busy ? "Подключение…" : "Подключиться";
+            label: root.busy ? Style.local("Подключение…", "Connecting…") : Style.local("Подключиться", "Connect");
             clicked => {root.submit();}
         }
         Label { y: 372px; height: 36px; text: root.error; wrap: word-wrap; font-size: 12px; color: Style.dark ? #e497a2 : #b84058; }

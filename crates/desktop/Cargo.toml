@@ -17,8 +17,11 @@ tokio = { version = "=1.54.2", default-features = false, features = ["rt-multi-t
 slint-build = { version = "=1.18.1", default-features = false, features = ["compat-1-18"] }
 
 [dev-dependencies]
-image = { version = "=0.25.10", default-features = false, features = ["png"] }
+windows = { version = "=0.62.2", default-features = false, features = ["Media_Control"] }
 
 [target.'cfg(windows)'.dependencies]
+raw-window-handle = "=0.6.2"
+windows = { version = "=0.62.2", default-features = false, features = ["Media", "Storage_Streams", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Globalization"] }
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
 sha2 = "=0.10.9"
 windows-sys = { version = "=0.61.2", features = ["Win32_System_LibraryLoader"] }

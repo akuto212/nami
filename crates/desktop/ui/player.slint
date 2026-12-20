@@ -33,7 +33,7 @@ component Seek inherits Rectangle {
     height: 24px;
     property <float> value: tap.pressed ? clamp(tap.mouse-x / self.width,0,1) : Playback.progress;
     accessible-role: slider;
-    accessible-label: "Позиция";
+    accessible-label: Style.local("Позиция", "Position");
     Tooltip { Label { text: Playback.elapsed + " / " + Playback.duration; } }
     accessible-value: Playback.elapsed;
     forward-focus: focus;
@@ -76,33 +76,33 @@ component Controls inherits HorizontalLayout {
     Button {
         width: 32px; height: 32px;
         icon: @image-url("../../../assets/lucide/shuffle.svg");
-        label: "Перемешать"; size: 16px; subtle: true;
+        label: Style.local("Перемешать", "Shuffle"); size: 16px; subtle: true;
         active: Playback.shuffled; enabled: !Playback.wave;
         clicked => { Playback.command("shuffle",0); }
     }
     Button {
         width: 36px; height: 36px; size: 21px;
         icon: @image-url("../../../assets/lucide/skip-back.svg");
-        label: "Предыдущий";
+        label: Style.local("Предыдущий", "Previous");
         clicked => { Playback.command("prev",0); }
     }
     Button {
         width: root.compact ? 38px : 52px; height: self.width;
         primary: true; circle: true; size: root.compact ? 19px : 24px;
         icon: Playback.playing ? @image-url("../../../assets/lucide/pause.svg") : @image-url("../../../assets/lucide/play.svg");
-        label: Playback.playing ? "Пауза" : "Воспроизвести";
+        label: Playback.playing ? Style.local("Пауза", "Pause") : Style.local("Воспроизвести", "Play");
         clicked => { Playback.command("toggle",0); }
     }
     Button {
         width: 36px; height: 36px; size: 21px;
         icon: @image-url("../../../assets/lucide/skip-forward.svg");
-        label: "Следующий";
+        label: Style.local("Следующий", "Next");
         clicked => { Playback.command("next",0); }
     }
     Button {
         width: 32px; height: 32px; size: 16px; subtle: true;
         icon: Playback.repeat-mode == 2 ? @image-url("../../../assets/lucide/repeat-1.svg") : @image-url("../../../assets/lucide/repeat.svg");
-        active: Playback.repeat-mode != 0; label: "Повтор";
+        active: Playback.repeat-mode != 0; label: Style.local("Повтор", "Repeat");
         clicked => { Playback.command("repeat",0); }
     }
 }
@@ -112,8 +112,8 @@ component Quality inherits Rectangle {
     Label {font-size: 11px; font-weight: 500; text: Playback.codec; horizontal-alignment: center;
         color: touch.has-hover || scope.has-focus ? Style.accent : Style.muted;}
     accessible-role: button;
-    accessible-label: "Качество звука";
-    Tooltip { Label { text: "Качество звука"; } }
+    accessible-label: Style.local("Качество звука", "Audio quality");
+    Tooltip { Label { text: Style.local("Качество звука", "Audio quality"); } }
     scope := FocusScope {
         key-pressed(ev) => {
             if (ev.text == Key.Return || ev.text == " ") {Playback.show-quality();return accept;}
@@ -127,9 +127,9 @@ component Aux inherits HorizontalLayout {
     in property <bool> compact;
     spacing: compact ? 0px : 6px;
     alignment: center;
-    Button {width: 32px; height: 32px; label: "Текст"; subtle: true; icon: @image-url("../../../assets/lucide/mic-vocal.svg");
+    Button {width: 32px; height: 32px; label: Style.local("Текст", "Lyrics"); subtle: true; icon: @image-url("../../../assets/lucide/mic-vocal.svg");
         clicked => {Playback.show-lyrics();}}
-    Button {width: 32px; height: 32px; label: "Очередь"; subtle: true; active: Playback.queue-open;
+    Button {width: 32px; height: 32px; label: Style.local("Очередь", "Queue"); subtle: true; active: Playback.queue-open;
         icon: @image-url("../../../assets/lucide/list-music.svg");
         clicked => {Playback.toggle-queue();}}
     volume := Rectangle {
@@ -138,7 +138,7 @@ component Aux inherits HorizontalLayout {
         mute := Button {
             width: 32px; height: 32px;
             icon: Playback.muted || Playback.volume == 0 ? @image-url("../../../assets/lucide/volume-x.svg") : @image-url("../../../assets/lucide/volume-2.svg");
-            label: "Громкость"; subtle: true; volume-control: true;
+            label: Style.local("Громкость", "Volume"); subtle: true; volume-control: true;
             adjust(step) => { Playback.command("volume",clamp(Playback.volume + step,0,100)); }
             clicked => { Playback.command("mute",0); }
         }
@@ -167,7 +167,7 @@ export component Wave inherits Rectangle {
     background: Playback.loaded ? Playback.ambient : transparent;
     animate background {duration: Style.motion ? 350ms : 0ms;}
     if !Playback.loaded: Button {
-        label: "Моя волна"; show-label: true; primary: true;
+        label: Style.local("Моя волна", "My Wave"); show-label: true; primary: true;
         icon: @image-url("../../../assets/lucide/audio-lines.svg");
         width: 164px; height: 52px; border-radius: 26px;
         x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
@@ -179,7 +179,7 @@ export component Wave inherits Rectangle {
         height: side + 322px;
         x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
         Label { y: 0px; height: 28px; horizontal-alignment: center; font-weight: 500; font-size: 14px;
-            text: "Моя волна"; color: Playback.wave ? Style.muted : Style.accent; }
+            text: Style.local("Моя волна", "My Wave"); color: Playback.wave ? Style.muted : Style.accent; }
         if !Playback.wave: TouchArea {y: 0px; height: 28px; mouse-cursor: pointer; clicked => {Playback.command("wave",0);}}
         Label {
             y: 34px; height: 58px; text: Playback.artist; font-weight: 600;
@@ -196,7 +196,7 @@ export component Wave inherits Rectangle {
             hover := TouchArea {}
             like := Button {
                 width: 34px; height: 34px; x: parent.width - 42px; y: parent.height - 42px;
-                label: Playback.liked ? "Убрать из избранного" : "В избранное";
+                label: Playback.liked ? Style.local("Убрать из избранного", "Remove from favorites") : Style.local("В избранное", "Add to favorites");
                 active: Playback.liked;
                 background: Style.bg.transparentize(0.08);
                 icon: Playback.liked ? @image-url("../../../assets/lucide/heart-filled.svg") : @image-url("../../../assets/lucide/heart.svg");
@@ -232,12 +232,12 @@ export component MiniBar inherits Rectangle {
     }
     Controls {x: (parent.width - self.width)/2; width: 194px; y: 15px; height: 40px; compact: true;}
     if root.width >= 616px: Button {
-        x: parent.width - 200px; y: 18px; width: 32px; height: 32px; label: "Избранное"; active: Playback.liked;
+        x: parent.width - 200px; y: 18px; width: 32px; height: 32px; label: Style.local("Избранное", "Favorites"); active: Playback.liked;
         icon: Playback.liked ? @image-url("../../../assets/lucide/heart-filled.svg") : @image-url("../../../assets/lucide/heart.svg"); clicked => {Playback.command("like",0);}
     }
     if root.width < 616px: Button {
         x: parent.width - 150px; y: 18px; width: 32px; height: 32px;
-        icon: @image-url("../../../assets/lucide/ellipsis.svg"); label: "Ещё";
+        icon: @image-url("../../../assets/lucide/ellipsis.svg"); label: Style.local("Ещё", "More");
         clicked => {more.show();}
     }
     more := PopupWindow {
@@ -245,10 +245,10 @@ export component MiniBar inherits Rectangle {
         Rectangle {
             background: Style.surface; border-radius: 8px;
             Button { x: 6px; y: 6px; width: 220px; height: 40px; show-label: true;
-                label: Playback.liked ? "Убрать из избранного" : "В избранное";
+                label: Playback.liked ? Style.local("Убрать из избранного", "Remove from favorites") : Style.local("В избранное", "Add to favorites");
                 clicked => {more.close(); Playback.command("like",0);} }
             Button { x: 6px; y: 48px; width: 220px; height: 40px; show-label: true;
-                label: "Качество · " + Playback.codec;
+                label: Style.local("Качество · ", "Quality · ") + Playback.codec;
                 clicked => {more.close(); Playback.show-quality();} }
         }
     }

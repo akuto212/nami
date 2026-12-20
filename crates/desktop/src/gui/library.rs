@@ -22,12 +22,12 @@ impl Route {
         Self {
             page,
             title: match page {
-                1 => "Треки",
-                3 => "Альбомы",
-                4 => "Исполнители",
-                5 => "Избранное",
-                6 => "Плейлисты",
-                7 => "Поиск",
+                1 => tr("Треки", "Tracks"),
+                3 => tr("Альбомы", "Albums"),
+                4 => tr("Исполнители", "Artists"),
+                5 => tr("Избранное", "Favorites"),
+                6 => tr("Плейлисты", "Playlists"),
+                7 => tr("Поиск", "Search"),
                 _ => "",
             }
             .into(),
@@ -381,7 +381,10 @@ impl Connected {
                 if matches!(op, "remove" | "up" | "down")
                     && !self.db.unique_entry(current.clone(), id.clone()).await?
                 {
-                    view.error("Jellyfin не различает повторы трека. Изменение отменено.");
+                    view.error(tr(
+                        "Jellyfin не различает повторы трека. Изменение отменено.",
+                        "Jellyfin cannot distinguish duplicate entries. No changes made.",
+                    ));
                     return Ok(());
                 }
                 let list = self.session.playlist_details(&current).await?;
@@ -580,7 +583,7 @@ fn row(cell: Cell) -> LibraryRow {
             result.album = item.album.unwrap_or_default().into();
         }
     } else if kind > 0 {
-        result.subtitle = format!("Треков · {}", card.count).into();
+        result.subtitle = format!("{} · {}", tr("Треков", "Tracks"), card.count).into();
     }
     result
 }
@@ -601,10 +604,10 @@ impl Fetch {
         let grouped = shelves.len() > 1;
         for shelf in shelves {
             let (kind, label) = match shelf {
-                Shelf::Albums | Shelf::ArtistAlbums(_) => (9, "Альбомы"),
-                Shelf::Artists => (10, "Исполнители"),
-                Shelf::Playlists => (11, "Плейлисты"),
-                _ => (1, "Треки"),
+                Shelf::Albums | Shelf::ArtistAlbums(_) => (9, tr("Альбомы", "Albums")),
+                Shelf::Artists => (10, tr("Исполнители", "Artists")),
+                Shelf::Playlists => (11, tr("Плейлисты", "Playlists")),
+                _ => (1, tr("Треки", "Tracks")),
             };
             let query = self.route.query(shelf);
             #[cfg(test)]
@@ -672,7 +675,7 @@ impl Fetch {
             {
                 title = subtitle(item, true) + " · ";
             }
-            heading = Some(format!("{title}Треков · {count}"));
+            heading = Some(format!("{title}{} · {count}", tr("Треков", "Tracks")));
         }
         let mut covers = Vec::new();
         let mut details = Vec::new();

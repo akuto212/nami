@@ -433,10 +433,12 @@ dependencies = [
  "jellyfin-music-core",
  "libmpv2",
  "libmpv2-sys",
+ "raw-window-handle",
  "sha2",
  "slint",
  "slint-build",
  "tokio",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

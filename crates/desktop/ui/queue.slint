@@ -20,9 +20,9 @@ export component QueuePanel inherits Rectangle {
     property <int> version;
     background: Style.surface;
     clip: true;
-    Label {x: 20px; y: 16px; width: 192px; height: 32px; text: "Очередь"; font-size: 18px; font-weight: 600;}
+    Label {x: 20px; y: 16px; width: 192px; height: 32px; text: Style.local("Очередь", "Queue"); font-size: 18px; font-weight: 600;}
     Button {x: 220px; y: 16px; width: 32px; height: 32px; icon: @image-url("../../../assets/lucide/x.svg");
-        label: "Закрыть очередь"; clicked => {Playback.toggle-queue();}}
+        label: Style.local("Закрыть очередь", "Close queue"); clicked => {Playback.toggle-queue();}}
     Label {x: 20px; y: 58px; width: 224px; height: 24px; color: Style.accent; text: Playback.title;}
     Label {x: 20px; y: 82px; width: 224px; height: 18px; font-size: 12px; color: Style.muted; text: Playback.artist;}
     scroll := ScrollView {
@@ -64,7 +64,7 @@ export component QueuePanel inherits Rectangle {
                 moved => {if self.pressed {root.target=clamp(root.dragging+round((self.mouse-y - self.pressed-y)/50px),0,Upcoming.count - 1);}}
             }
             Button {x: 204px; y: 9px; width: 32px; height: 32px; subtle: true; size: 15px;
-                label: "Убрать из очереди"; icon: @image-url("../../../assets/lucide/x.svg");
+                label: Style.local("Убрать из очереди", "Remove from queue"); icon: @image-url("../../../assets/lucide/x.svg");
                 clicked => {Upcoming.edit(Upcoming.revision,row.pos,-1);}}
         }
     }

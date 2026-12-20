@@ -1,3 +1,4 @@
+mod media;
 use super::*;
 use slint::{Model, Timer, TimerMode};
 use std::{cell::RefCell, env, path::Path, rc::Rc, time::Instant};
@@ -33,6 +34,16 @@ fn key(ui: &AppWindow, text: &str) {
         .dispatch_event(WindowEvent::KeyPressed { text: text.into() });
     ui.window()
         .dispatch_event(WindowEvent::KeyReleased { text: text.into() });
+}
+
+fn ctrl(ui: &AppWindow, text: &str) {
+    let control = slint::SharedString::from(slint::platform::Key::Control);
+    ui.window().dispatch_event(WindowEvent::KeyPressed {
+        text: control.clone(),
+    });
+    key(ui, text);
+    ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: control });
 }
 
 fn capture(ui: &AppWindow, name: &str) {
@@ -96,6 +107,8 @@ fn window_with_temporary_jellyfin() {
     let paths = Paths::under(env::var_os("LOCAL_TEST_DIR").unwrap().into()).unwrap();
     let settings = paths.load().unwrap();
     let restored = settings.account.is_some();
+    let saved = settings.geometry;
+    assert_eq!(restored, saved.is_some());
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("skia".into())
@@ -105,13 +118,23 @@ fn window_with_temporary_jellyfin() {
     ui.window().set_size(slint::LogicalSize::new(1000., 700.));
     let weak = ui.as_weak();
     let timer = Timer::default();
-    let mut step = if restored { 8 } else { 0 };
+    let offline = env::var_os("LOCAL_TEST_OFFLINE").is_some();
+    let mut step = if offline {
+        90
+    } else if restored {
+        8
+    } else {
+        0
+    };
+    let mut initial_title = slint::SharedString::default();
     let folder = std::path::PathBuf::from(env::var_os("LOCAL_TEST_DIR").unwrap());
     let mut first_queued = slint::SharedString::default();
     let started = Instant::now();
     let mut other = LibraryRow::default();
     let mut original = slint::SharedString::default();
     let mut reads = 0;
+    let mut media_job = None;
+    let mut paused_at = 0.;
     let read_count = || library::CATALOG_READS.load(std::sync::atomic::Ordering::Relaxed);
     let outcome = Rc::new(RefCell::new(Err("unexpected close".to_string())));
     let result = outcome.clone();
@@ -122,7 +145,7 @@ fn window_with_temporary_jellyfin() {
         let lib = ui.global::<Library>();
         let ready = |page| ui.get_page() == page && !lib.get_loading() && lib.get_count() > 0;
         let action = |name: &str| lib.invoke_action(name.into(), lib.get_heading());
-        if started.elapsed().as_secs() > 65 || !ui.get_error().is_empty() {
+        if started.elapsed().as_secs() > 65 || (!offline && !ui.get_error().is_empty()) {
             *result.borrow_mut() = Err(format!(
                 "UI step {step}, page={}, count={}, liked={}, {}",
                 ui.get_page(),
@@ -134,6 +157,26 @@ fn window_with_temporary_jellyfin() {
             return;
         }
         match step {
+            90 if ui.get_signed_in()
+                && !ui.global::<Prefs>().get_syncing()
+                && !ui.get_error().is_empty() =>
+            {
+                assert!(!ui.get_synced() && !p.get_playing());
+                ui.invoke_browse(1);
+            }
+            91 if ready(1) => {
+                assert_eq!(lib.get_count(), 3);
+                assert!(
+                    lib.get_rows()
+                        .iter()
+                        .all(|row| row.title.starts_with("Песня "))
+                );
+                assert!(!p.get_playing());
+                capture(&ui, "offline-catalog");
+                *result.borrow_mut() = Ok(());
+                ui.window().dispatch_event(WindowEvent::CloseRequested);
+                return;
+            }
             0 => {
                 capture(&ui, "login");
                 let size = ui.window().size().to_logical(ui.window().scale_factor());
@@ -161,9 +204,10 @@ fn window_with_temporary_jellyfin() {
             2 if p.get_playing() && p.get_progress() > 0.01 && p.get_cover().size().width > 0 => {
                 capture(&ui, "wave");
                 assert!(p.get_details().contains("48000"));
-                click(&ui, 30., 30.);
+                ctrl(&ui, "b");
                 assert!(ui.get_nav());
-                p.invoke_toggle_queue();
+                ctrl(&ui, "q");
+                assert!(p.get_queue_open());
             }
             3 if ui.get_upcoming().row_count() > 0
                 && ui.get_left_space() == 194.
@@ -176,9 +220,17 @@ fn window_with_temporary_jellyfin() {
             4 if ui.global::<Library>().get_rows().row_count() >= 3 => {
                 assert!(p.get_playing() && p.get_progress() > 0.1);
                 capture(&ui, "tracks");
-                ui.set_nav(false);
-                ui.invoke_toggle_queue();
-                ui.invoke_show_lyrics();
+                key(
+                    &ui,
+                    &slint::SharedString::from(slint::platform::Key::Escape),
+                );
+                assert!(ui.get_nav() && !p.get_queue_open());
+                key(
+                    &ui,
+                    &slint::SharedString::from(slint::platform::Key::Escape),
+                );
+                assert!(!ui.get_nav());
+                ctrl(&ui, "l");
             }
             5 if ui.get_lyrics().row_count() >= 2 => {
                 assert!(p.get_playing());
@@ -193,11 +245,11 @@ fn window_with_temporary_jellyfin() {
             }
             6 if p.get_liked() => {
                 capture(&ui, "dark");
-                p.invoke_command("toggle".into(), 0.);
+                key(&ui, " ");
             }
             7 if !p.get_playing() => {
                 *result.borrow_mut() = Ok(());
-                let _ = ui.hide();
+                ui.window().dispatch_event(WindowEvent::CloseRequested);
                 return;
             }
             8 if ui.get_signed_in()
@@ -208,7 +260,44 @@ fn window_with_temporary_jellyfin() {
                 assert!(
                     !p.get_playing() && !ui.get_nav() && !p.get_queue_open() && ui.get_page() == 0
                 );
+                assert_eq!(platform::geometry(platform::hwnd(&ui).unwrap()), saved);
                 capture(&ui, "restored");
+                paused_at = p.get_seconds();
+                ui.window().set_minimized(true);
+                media_job = Some(media::check(p.get_title().to_string()));
+                step = 80;
+                return;
+            }
+            80 if media_job
+                .as_ref()
+                .is_some_and(std::thread::JoinHandle::is_finished)
+                && !p.get_playing() =>
+            {
+                if media_job.take().unwrap().join().is_err()
+                    || p.get_seconds() <= paused_at
+                    || !ui.window().is_minimized()
+                {
+                    *result.borrow_mut() = Err("SMTC playback while minimized failed".into());
+                    let _ = ui.hide();
+                    return;
+                }
+                ui.window().set_minimized(false);
+                initial_title = p.get_title();
+                ctrl(
+                    &ui,
+                    &slint::SharedString::from(slint::platform::Key::RightArrow),
+                );
+            }
+            81 if p.get_title() != initial_title => {
+                assert!(!p.get_playing());
+                ctrl(
+                    &ui,
+                    &slint::SharedString::from(slint::platform::Key::LeftArrow),
+                );
+            }
+            82 if p.get_title() == initial_title => {
+                assert!(!p.get_playing());
+                step = 8;
                 // Winit converts LogicalSize using monitor DPI, which can differ from SLINT_SCALE_FACTOR.
                 let size = slint::LogicalSize::new(560., 480.);
                 ui.window()
@@ -307,11 +396,15 @@ fn window_with_temporary_jellyfin() {
             }
             17 if ready(10) => {
                 capture(&ui, "artist");
-                ui.invoke_browse(7);
+                ctrl(&ui, "f");
             }
             18 if ui.get_page() == 7 => {
                 click(&ui, 60., 75.);
                 key(&ui, "Несуществующая");
+                key(&ui, " ");
+                assert!(lib.get_term().ends_with(' '));
+                ctrl(&ui, "q");
+                assert!(!p.get_queue_open());
                 lib.set_term("".into());
                 key(&ui, "пЕсН");
             }
@@ -429,7 +522,7 @@ fn window_with_temporary_jellyfin() {
                 lib.invoke_playlist("delete".into(), lib.get_heading(), "".into());
             }
             27 if ui.get_page() == 6 && !lib.get_loading() && lib.get_count() == 0 => {
-                ui.invoke_browse(8);
+                ctrl(&ui, ",");
             }
             28 if ui.get_page() == 8 => {
                 capture(&ui, "settings");
@@ -496,8 +589,16 @@ fn window_with_temporary_jellyfin() {
                 ui.invoke_logout();
             }
             36 if !ui.get_signed_in() => {
+                assert!(!p.get_loaded() && !p.get_playing() && !p.get_queue_open());
+                assert!(
+                    p.get_title().is_empty()
+                        && p.get_artist().is_empty()
+                        && p.get_track_key().is_empty()
+                );
+                assert_eq!(lib.get_rows().row_count(), 0);
+                assert_eq!(ui.get_upcoming().row_count(), 0);
                 *result.borrow_mut() = Ok(());
-                let _ = ui.hide();
+                ui.window().dispatch_event(WindowEvent::CloseRequested);
                 return;
             }
             _ => return,

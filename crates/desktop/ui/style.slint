@@ -1,6 +1,8 @@
 import { Palette } from "std-widgets.slint";
 
 export global Style {
+    in property <bool> russian;
+    public pure function local(ru: string, en: string) -> string { return russian ? ru : en; }
     in-out property <int> theme: 0;
     in-out property <int> accent-index;
     in-out property <bool> motion: true;

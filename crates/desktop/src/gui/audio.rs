@@ -1,3 +1,4 @@
+use super::tr;
 use super::{View, display, update_time};
 use crate::{
     Backend, Controller, Event, Media, Message, Notice, Output, Player, Result, State, open_mpv,
@@ -52,7 +53,10 @@ impl Worker {
         };
         let join = thread::spawn(move || {
             if worker.run(rx, restore).is_err() {
-                worker.view.error("Не удалось запустить воспроизведение");
+                worker.view.error(tr(
+                    "Не удалось запустить воспроизведение",
+                    "Could not start playback",
+                ));
             }
         });
         Self { tx, closed, join }
@@ -151,12 +155,18 @@ impl Owner {
                 match job {
                     Background::Save(state) => {
                         if db.checkpoint(state).await.is_err() {
-                            view.error("Не удалось сохранить позицию");
+                            view.error(tr(
+                                "Не удалось сохранить позицию",
+                                "Could not save playback position",
+                            ));
                         }
                     }
                     Background::Send(file, position, report) => {
                         if session.report(&file, position, report).await.is_err() {
-                            view.error("Не удалось отправить статус воспроизведения");
+                            view.error(tr(
+                                "Не удалось отправить статус воспроизведения",
+                                "Could not report playback status",
+                            ));
                         }
                     }
                 }
@@ -245,8 +255,10 @@ impl Owner {
                         {
                             app.event(binding.key, Event::Failed)?;
                             failed = true;
-                            self.view
-                                .error("Трек недоступен. Можно перейти к следующему.");
+                            self.view.error(tr(
+                                "Трек недоступен. Можно перейти к следующему.",
+                                "Track unavailable. Try skipping to the next track.",
+                            ));
                         } else if reason == libmpv2::mpv_end_file_reason::Eof {
                             last_pos = app.snapshot().duration.unwrap_or(last_pos);
                             app.event(binding.key, Event::Eof)?;
@@ -287,11 +299,17 @@ impl Owner {
                         | Request::Range(_)
                         | Request::Control(Command::Seek(_) | Command::Volume(_))
                 );
-                progress = matches!(*request, Request::Toggle | Request::Mute);
+                progress = matches!(
+                    *request,
+                    Request::Toggle
+                        | Request::Mute
+                        | Request::Control(Command::Play | Command::Pause)
+                );
                 if let Err(reason) = handle(&mut app, *request, revision)
                     && reason != "no adjacent entry"
                 {
-                    self.view.error("Не удалось выполнить команду");
+                    self.view
+                        .error(tr("Не удалось выполнить команду", "Command failed"));
                 }
                 dirty = true;
             }
