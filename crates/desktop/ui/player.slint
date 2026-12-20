@@ -1,4 +1,4 @@
-import { Style, Label, Button } from "style.slint";
+import { Style, MetadataLabel, Label, Button } from "style.slint";
 
 export global Playback {
     in-out property <string> track-key;
@@ -180,8 +180,12 @@ export component Wave inherits Rectangle {
         x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
         Label { y: 0px; height: 28px; horizontal-alignment: center; font-weight: 500; font-size: 14px;
             text: Style.local("Моя волна", "My Wave"); color: Playback.wave ? Style.muted : Style.accent; }
-        if !Playback.wave: TouchArea {y: 0px; height: 28px; mouse-cursor: pointer; clicked => {Playback.command("wave",0);}}
-        Label {
+        if !Playback.wave: Button {
+            width: min(parent.width,146px); height: 28px; x: (parent.width - self.width)/2; y: 0px;
+            label: Style.local("Моя волна","My Wave"); background: transparent;
+            clicked => {Playback.command("wave",0);}
+        }
+        MetadataLabel {
             y: 34px; height: 58px; text: Playback.artist; font-weight: 600;
             font-size: clamp(root.width / 18,36px,46px); horizontal-alignment: center;
         }
@@ -205,7 +209,7 @@ export component Wave inherits Rectangle {
                 clicked => { Playback.command("like",0); }
             }
         }
-        Label {y: art.y + art.height + 16px; height: 26px; font-size: 18px;
+        MetadataLabel {y: art.y + art.height + 16px; height: 26px; font-size: 18px;
             text: Playback.title; font-weight: 500; horizontal-alignment: center;}
         Quality {y: art.y + art.height + 43px; x: (parent.width - self.width)/2;}
         seek-line := Rectangle {
@@ -227,8 +231,8 @@ export component MiniBar inherits Rectangle {
     Image { x: 16px; y: 14px; width: 40px; height: 40px; source: Playback.cover; image-fit: cover; }
     Rectangle {
         x: 66px; y: 15px; height: 40px; width: max(0px,(parent.width - 358px)/2);
-        Label {x: 0px; width: parent.width; y: 0px; text: Playback.title; font-weight: 500; height: 20px;}
-        Label {x: 0px; width: parent.width; text: Playback.artist; font-size: 12px; color: Style.muted; height: 18px; y: 20px;}
+        MetadataLabel {x: 0px; width: parent.width; y: 0px; text: Playback.title; font-weight: 500; height: 20px;}
+        MetadataLabel {x: 0px; width: parent.width; text: Playback.artist; font-size: 12px; color: Style.muted; height: 18px; y: 20px;}
     }
     Controls {x: (parent.width - self.width)/2; width: 194px; y: 15px; height: 40px; compact: true;}
     if root.width >= 616px: Button {

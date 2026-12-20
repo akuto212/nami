@@ -1,4 +1,4 @@
-import { Style, Label, Button } from "style.slint";
+import { Style, MetadataLabel, Label, Button } from "style.slint";
 import { Playback } from "player.slint";
 import { ScrollView, ListView } from "std-widgets.slint";
 
@@ -61,7 +61,7 @@ component Tile inherits Rectangle {
     accessible-role: list-item;
     accessible-label: item.title + " " + item.subtitle;
     accessible-action-default => {root.open();}
-    if item.kind == -1: Label {
+    if item.kind == -1: MetadataLabel {
         x: 8px; width: parent.width - 16px; height: parent.height;
         text: root.item.title; font-size: 19px; font-weight: 600;
     }
@@ -71,13 +71,13 @@ component Tile inherits Rectangle {
             cover: root.item.cover; artist: root.item.kind == 10;
         }
         if root.album: Label {x: 4px; width: 46px; text: root.item.number; horizontal-alignment: center; color: Style.muted; font-size: 12px;}
-        Label {
+        MetadataLabel {
             x: root.left; width: parent.width - self.x - root.trailing; height: 22px;
             y: root.grid ? root.side + 12px : 6px;
             text: root.item.title; font-weight: 500;
             color: root.track && root.item.key == Playback.track-key ? Style.accent : Style.ink;
         }
-        Label {
+        MetadataLabel {
             x: root.left; width: parent.width - self.x - root.trailing; height: 18px;
             y: root.grid ? root.side + 35px : 27px;
             text: root.item.subtitle; font-size: 12px; color: Style.muted;
@@ -150,7 +150,7 @@ export component Collection inherits Rectangle {
                 text: root.edit-mode == "delete" ? Style.local("Удалить плейлист?", "Delete playlist?") : root.edit-mode == "create" ? Style.local("Добавить в плейлист", "Add to playlist") : Style.local("Название плейлиста", "Playlist name");}
             Button {x: 232px; y: 10px; height: 32px; width: 32px; label: Style.local("Отмена", "Cancel");
                 icon: @image-url("../../../assets/lucide/x.svg"); clicked => {editor.close();}}
-            if root.edit-mode == "delete": Label {x: 16px; y: 50px; width: 244px; height: 36px; text: Library.heading.title;}
+            if root.edit-mode == "delete": MetadataLabel {x: 16px; y: 50px; width: 244px; height: 36px; text: Library.heading.title;}
             if root.edit-mode != "delete": Rectangle {
                 x: 16px; y: 50px; height: 36px; width: 244px; background: Style.bg; border-radius: 6px;
                 if root.edit-title == "": Label {x: 12px; color: Style.muted; text: Style.local("Новый плейлист", "New playlist");}
@@ -201,11 +201,11 @@ export component Collection inherits Rectangle {
         if self.left > 0px: Thumb {
             x: 0px; y: 2px; width: 102px; height: 102px; cover: Library.heading.cover; artist: root.page == 10;
         }
-        Label {
+        MetadataLabel {
             x: parent.left; y: 0px; width: parent.width - self.x - (root.details ? 0px : 108px);
             height: 38px; font-size: root.width < 420px ? 21px : 26px; font-weight: 600; text: Library.heading.title;
         }
-        if root.details: Label {
+        if root.details: MetadataLabel {
             x: parent.left; y: 38px; width: parent.width - self.x; height: 22px;
             color: Style.muted; font-size: 13px; text: Library.heading.subtitle;
         }

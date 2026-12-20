@@ -32,7 +32,6 @@ fn tr(ru: &'static str, en: &'static str) -> &'static str {
 enum Intent {
     Login(String, String, String),
     Logout,
-    Quit(Option<platform::Geometry>),
     Refresh,
     Wave,
     Library(library::Action),
@@ -580,7 +579,25 @@ impl Connected {
     }
 }
 
+// Window close bypasses the bounded intent queue, including while a network
+// request is in flight. Finish local credential and checkpoint writes.
+async fn until_close<T>(
+    closing: &mut tokio::sync::oneshot::Receiver<()>,
+    work: impl Future<Output = T>,
+) -> Option<T> {
+    let mut work = std::pin::pin!(work);
+    std::future::poll_fn(|cx| {
+        if std::pin::Pin::new(&mut *closing).poll(cx).is_ready() {
+            return std::task::Poll::Ready(None);
+        }
+        work.as_mut().poll(cx).map(Some)
+    })
+    .await
+}
+
 async fn coordinator(
+    mut closing: tokio::sync::oneshot::Receiver<()>,
+    placement: Arc<std::sync::OnceLock<Option<platform::Geometry>>>,
     view: View,
     mut rx: mpsc::Receiver<Intent>,
     paths: Paths,
@@ -608,19 +625,14 @@ async fn coordinator(
             }),
         }
     }
-    while let Some(event) = rx.recv().await {
+    while let Some(Some(event)) = until_close(&mut closing, rx.recv()).await {
         match event {
-            Intent::Quit(geometry) => {
-                if geometry.is_some() && geometry != settings.geometry {
-                    settings.geometry = geometry;
-                    let _ = paths.save(&settings);
-                }
-                break;
-            }
             Intent::Login(base, user, password) if connected.is_none() => {
                 let login = async {
                     let client = Client::new(base.trim(), &settings.device, root.as_deref())?;
-                    let session = client.login(user.trim(), &password).await?;
+                    let session = until_close(&mut closing, client.login(user.trim(), &password))
+                        .await
+                        .ok_or(Error::Cancelled)??;
                     session.save().await?;
                     settings.account = Some(session.account().clone());
                     paths.save(&settings)?;
@@ -629,6 +641,7 @@ async fn coordinator(
                 .await;
                 match login {
                     Ok(c) => connected = Some(c),
+                    Err(Error::Cancelled) => break,
                     Err(error) => view.show(move |ui| {
                         ui.set_busy(false);
                         ui.set_error(error_text(error).into());
@@ -644,31 +657,36 @@ async fn coordinator(
                 let Some(c) = connected.as_mut() else {
                     continue;
                 };
-                let result = match event {
-                    Intent::Page(index) => {
-                        c.navigate(&view, library::Route::new(index), &settings, true)
-                            .await
-                    }
-                    Intent::Library(action) => {
-                        c.library(&view, action, &paths, &mut settings).await
-                    }
-                    Intent::Setting(name, value) => {
-                        preferences::change(&view, &name, value, &paths, &mut settings, &c.sync)
-                    }
-                    Intent::Sync(state) => {
-                        preferences::status(&view, state);
-                        if matches!(state, Status::Finished(_, Ok(()))) {
-                            preferences::apply(&view, &settings, &c.sync);
+                let work = async {
+                    match event {
+                        Intent::Page(index) => {
+                            c.navigate(&view, library::Route::new(index), &settings, true)
+                                .await
                         }
-                        c.dispatch(&view, Intent::Sync(state)).await
+                        Intent::Library(action) => {
+                            c.library(&view, action, &paths, &mut settings).await
+                        }
+                        Intent::Setting(name, value) => {
+                            preferences::change(&view, &name, value, &paths, &mut settings, &c.sync)
+                        }
+                        Intent::Sync(state) => {
+                            preferences::status(&view, state);
+                            if matches!(state, Status::Finished(_, Ok(()))) {
+                                preferences::apply(&view, &settings, &c.sync);
+                            }
+                            c.dispatch(&view, Intent::Sync(state)).await
+                        }
+                        other => c.dispatch(&view, other).await,
                     }
-                    other => c.dispatch(&view, other).await,
+                };
+                let Some(result) = until_close(&mut closing, work).await else {
+                    break;
                 };
                 if let Err(error) = result {
-                    if error == Error::Expired {
-                        if let Some(c) = connected.take() {
-                            c.logout(&view, &paths, &mut settings).await;
-                        }
+                    if error == Error::Expired
+                        && let Some(c) = connected.take()
+                    {
+                        c.logout(&view, &paths, &mut settings).await;
                     }
                     if error != Error::Cancelled {
                         view.error(error_text(error));
@@ -679,6 +697,13 @@ async fn coordinator(
     }
     if let Some(c) = connected {
         let _ = c.stop(false).await;
+    }
+    let geometry = placement.get().copied().flatten();
+    if geometry.is_some() && geometry != settings.geometry {
+        settings.geometry = geometry;
+        if paths.save(&settings).is_err() {
+            eprintln!("Could not save window placement");
+        }
     }
 }
 
@@ -815,14 +840,15 @@ fn launch(
         tx: tx.clone(),
     };
     wire(&ui, &view);
+    let (stop, quit) = tokio::sync::oneshot::channel();
     let job = runtime.spawn(async move {
         if wait.await.is_ok() {
-            coordinator(view, rx, paths, settings, root).await
+            coordinator(quit, closing, view, rx, paths, settings, root).await
         }
     });
     let result = ui.run();
     drop(media);
-    let _ = tx.blocking_send(Intent::Quit(closing.get().copied().flatten()));
+    let _ = stop.send(());
     runtime.block_on(job)?;
     runtime.shutdown_timeout(Duration::from_secs(2));
     result?;

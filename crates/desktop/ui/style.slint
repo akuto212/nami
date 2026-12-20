@@ -28,6 +28,12 @@ export component Label inherits Text {
     overflow: elide;
 }
 
+export component MetadataLabel inherits Label {
+    Tooltip {
+        Label { text: root.text; max-width: 440px; wrap: word-wrap; }
+    }
+}
+
 export component Button inherits Rectangle {
     in property <string> label;
     in property <image> icon;

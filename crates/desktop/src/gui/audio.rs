@@ -172,6 +172,15 @@ impl Owner {
                 }
             }
         });
+        // An unavailable server must not stall the MPV event loop on a full mailbox.
+        let report = |event| {
+            if tx.try_send(event).is_err() {
+                self.view.error(tr(
+                    "Не удалось отправить статус воспроизведения",
+                    "Could not report playback status",
+                ));
+            }
+        };
         let mut started = None;
         let mut active: Option<(u64, Arc<Original>)> = None;
         let mut retry: Option<(Instant, jellyfin_music_core::app::Key)> = None;
@@ -328,11 +337,7 @@ impl Owner {
             let stream = binding.map(|b| b.stream);
             if active.as_ref().is_some_and(|(id, _)| Some(*id) != stream) {
                 if let Some((_, file)) = active.take() {
-                    let _ = tx.blocking_send(Background::Send(
-                        file,
-                        last_pos,
-                        Report::Stopped { failed },
-                    ));
+                    report(Background::Send(file, last_pos, Report::Stopped { failed }));
                 }
                 last_pos = 0.;
             }
@@ -360,7 +365,7 @@ impl Owner {
             if let (None, State::Playing, Some(stream), Some(file)) =
                 (&active, app.state(), stream, &source)
             {
-                let _ = tx.blocking_send(Background::Send(
+                report(Background::Send(
                     file.clone(),
                     snap.position,
                     Report::Playing,
@@ -419,16 +424,15 @@ impl Owner {
                 last_checkpoint = Instant::now();
             }
         }
-        if app.queue().current().is_some() {
-            if let Some(key) = app.active()
-                && let Ok(pos) = mpv.get_property::<f64>("time-pos")
-            {
-                app.position(key, pos);
-            }
-            let _ = tx.blocking_send(Background::Save(checkpoint(&app)));
+        if app.queue().current().is_some()
+            && let Some(key) = app.active()
+            && let Ok(pos) = mpv.get_property::<f64>("time-pos")
+        {
+            app.position(key, pos);
         }
+        let final_state = app.queue().current().map(|_| checkpoint(&app));
         if let Some((_, file)) = active {
-            let _ = tx.blocking_send(Background::Send(
+            report(Background::Send(
                 file,
                 last_pos,
                 Report::Stopped { failed: false },
@@ -443,6 +447,16 @@ impl Owner {
                 .is_err()
             {
                 pending.abort();
+                let _ = pending.await;
+            }
+            // No older checkpoint can overtake this one, even if a report timed out.
+            if let Some(state) = final_state
+                && self.db.checkpoint(state).await.is_err()
+            {
+                self.view.error(tr(
+                    "Не удалось сохранить позицию",
+                    "Could not save playback position",
+                ));
             }
         });
         Ok(())

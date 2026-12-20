@@ -1,4 +1,4 @@
-import { Style, Label, Button } from "style.slint";
+import { Style, MetadataLabel, Label, Button } from "style.slint";
 import { Playback } from "player.slint";
 import { ScrollView } from "std-widgets.slint";
 
@@ -23,8 +23,8 @@ export component QueuePanel inherits Rectangle {
     Label {x: 20px; y: 16px; width: 192px; height: 32px; text: Style.local("Очередь", "Queue"); font-size: 18px; font-weight: 600;}
     Button {x: 220px; y: 16px; width: 32px; height: 32px; icon: @image-url("../../../assets/lucide/x.svg");
         label: Style.local("Закрыть очередь", "Close queue"); clicked => {Playback.toggle-queue();}}
-    Label {x: 20px; y: 58px; width: 224px; height: 24px; color: Style.accent; text: Playback.title;}
-    Label {x: 20px; y: 82px; width: 224px; height: 18px; font-size: 12px; color: Style.muted; text: Playback.artist;}
+    MetadataLabel {x: 20px; y: 58px; width: 224px; height: 24px; color: Style.accent; text: Playback.title;}
+    MetadataLabel {x: 20px; y: 82px; width: 224px; height: 18px; font-size: 12px; color: Style.muted; text: Playback.artist;}
     scroll := ScrollView {
         x: 8px; width: 250px; y: 116px; height: parent.height - 126px;
         content-height: Upcoming.count*50px; content-width: self.visible-width;
@@ -38,8 +38,8 @@ export component QueuePanel inherits Rectangle {
             background: keys.has-focus || handle.has-hover || root.target == self.pos ? Style.hover : transparent;
             accessible-role: list-item; accessible-label: self.info.title;
             Image {x: 4px; width: 16px; height: 16px; colorize: Style.muted; source: @image-url("../../../assets/lucide/grip-vertical.svg");}
-            Label {x: 26px; y: 4px; height: 22px; width: 176px; text: row.info.title;}
-            Label {x: 26px; y: 26px; height: 18px; width: 176px; text: row.info.artist; color: Style.muted; font-size: 12px;}
+            MetadataLabel {x: 26px; y: 4px; height: 22px; width: 176px; text: row.info.title;}
+            MetadataLabel {x: 26px; y: 26px; height: 18px; width: 176px; text: row.info.artist; color: Style.muted; font-size: 12px;}
             keys := FocusScope {
                 key-pressed(ev) => {
                     if ev.text == Key.Delete {Upcoming.edit(Upcoming.revision,row.pos,-1);return accept;}

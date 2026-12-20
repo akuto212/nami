@@ -34,10 +34,24 @@ export component LyricsPage inherits Rectangle {
                 color: !root.timed || parent.idx == root.active || tap.has-hover ? Style.ink : Style.muted;
                 text: parent.line.text; horizontal-alignment: center; wrap: word-wrap;
             }
+            border-color: Style.accent;
+            border-width: keys.has-focus ? 1px : 0px;
+            border-radius: 6px;
+            function seek-line() {
+                Playback.command("seek",clamp(100*line.seconds/Playback.total,0,100));
+                root.manual=false;
+            }
+            keys := FocusScope {
+                enabled: tap.enabled;
+                key-pressed(ev) => {
+                    if (ev.text == Key.Return) { parent.seek-line(); return accept; }
+                    return reject;
+                }
+            }
             tap := TouchArea {
                 enabled: parent.line.seconds >= 0 && Playback.total > 0;
                 mouse-cursor: pointer;
-                clicked => {Playback.command("seek",clamp(100*parent.line.seconds/Playback.total,0,100));root.manual=false;}
+                clicked => {parent.seek-line();}
             }
         }
     }

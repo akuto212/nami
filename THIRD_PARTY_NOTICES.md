@@ -112,3 +112,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - [Inter 4.1](https://github.com/rsms/inter/releases/tag/v4.1), Regular, Medium и SemiBold встроены без изменений. [SIL Open Font License 1.1 и copyright](assets/Inter-OFL.txt). Архив проверяет [prepare-ui.ps1](scripts/prepare-ui.ps1).
 - [Lucide](https://github.com/lucide-icons/lucide/tree/800d7ece06c5849706e449a2de95437cdc769bf8/icons), ревизия `800d7ece06c5849706e449a2de95437cdc769bf8`. [Уведомления ISC и MIT](assets/lucide/LICENSE). Варианты play, pause, skip-back, skip-forward и heart-filled используют заливку currentColor.
 - Включить уведомления о шрифтах и иконках в поставку. Полная ведомость транзитивных лицензий и исходников дистрибутива относится к этапу 6.
+
+## Этап 5. Windows
+
+- [windows 0.62.2](https://crates.io/crates/windows/0.62.2) · MIT OR Apache-2.0 · Copyright (c) Microsoft Corporation.
+- [raw-window-handle 0.6.2](https://crates.io/crates/raw-window-handle/0.6.2) · MIT OR Apache-2.0 OR Zlib · Copyright (c) 2019 Osspial (MIT).
+
+Для обоих пакетов применён приведённый выше текст MIT. Функциональность Media_Control входит только в тестовую сборку.

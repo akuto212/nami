@@ -1,4 +1,5 @@
 mod media;
+mod window;
 use super::*;
 use slint::{Model, Timer, TimerMode};
 use std::{cell::RefCell, env, path::Path, rc::Rc, time::Instant};
@@ -138,6 +139,9 @@ fn window_with_temporary_jellyfin() {
     let read_count = || library::CATALOG_READS.load(std::sync::atomic::Ordering::Relaxed);
     let outcome = Rc::new(RefCell::new(Err("unexpected close".to_string())));
     let result = outcome.clone();
+    let mut listener = None;
+    let exit_started = Rc::new(RefCell::new(None));
+    let closing = exit_started.clone();
     timer.start(TimerMode::Repeated, Duration::from_millis(450), move || {
         let Some(ui) = weak.upgrade() else { return };
         let p = ui.global::<Playback>();
@@ -597,7 +601,22 @@ fn window_with_temporary_jellyfin() {
                 );
                 assert_eq!(lib.get_rows().row_count(), 0);
                 assert_eq!(ui.get_upcoming().row_count(), 0);
+                // A loopback listener that never finishes the TLS handshake.
+                let pending = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+                pending.set_nonblocking(true).unwrap();
+                ui.invoke_login(
+                    format!("https://{}", pending.local_addr().unwrap()).into(),
+                    "fixture".into(),
+                    "".into(),
+                );
+                listener = Some(pending);
+            }
+            37 if ui.get_busy() => {
+                let Ok((connection, _)) = listener.as_ref().unwrap().accept() else {
+                    return;
+                };
                 *result.borrow_mut() = Ok(());
+                *closing.borrow_mut() = Some((Instant::now(), connection));
                 ui.window().dispatch_event(WindowEvent::CloseRequested);
                 return;
             }
@@ -628,4 +647,32 @@ fn window_with_temporary_jellyfin() {
         }
     }
     outcome.borrow().as_ref().unwrap();
+    if let Some((started, _)) = exit_started.borrow().as_ref() {
+        eprintln!(
+            "Shutdown with pending TLS handshake: {:?}",
+            started.elapsed()
+        );
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+}
+
+#[test]
+fn closing_cancels_pending_network_work() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (stop, mut closing) = tokio::sync::oneshot::channel();
+        let work = async move {
+            stop.send(()).unwrap();
+            std::future::pending::<()>().await
+        };
+        assert!(
+            tokio::time::timeout(Duration::from_secs(1), until_close(&mut closing, work))
+                .await
+                .unwrap()
+                .is_none()
+        );
+    });
 }
