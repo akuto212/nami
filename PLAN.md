@@ -27,10 +27,10 @@
 - [x] Проверка: startup wave/nav closed/paused; open nav and queue without overlay; resize/DPI/focus; theme switching; actual Jellyfin playback continuous across screens.
 
 ## 4. Медиатека и действия
-- [ ] Albums/artists grid/list B1+B2; C1 album; artist details; unified tracks/favorites/playlist rows; sorting.
-- [ ] Grouped search and cancel stale queries; context menu with play/next/enqueue/favorite/playlist/album/artist. Playlist create/edit/delete/reorder supported API.
-- [ ] D1 lyrics (seek, scroll, plain), E2 queue push panel, settings four blocks, account switch/logout.
-- [ ] Проверка: все экраны в обеих темах, search Cyrillic, 10k+ items, all context actions, playlist writes, screen switch with active track, no unnecessary repeated queries.
+- [x] Albums/artists grid/list B1+B2; C1 album; artist details; unified tracks/favorites/playlist rows; sorting.
+- [x] Grouped search and cancel stale queries; context menu with play/next/enqueue/favorite/playlist/album/artist. Playlist create/edit/delete/reorder supported API.
+- [x] D1 lyrics (seek, scroll, plain), E2 queue push panel, settings four blocks, account switch/logout.
+- [x] Проверка: все экраны в обеих темах, search Cyrillic, 10k+ items, all context actions, playlist writes, screen switch with active track, no unnecessary repeated queries.
 
 ## 5. Windows и устойчивость
 - [ ] SMTC/metainfo/artwork/media keys, approved shortcuts, keyboard access, window resize/Snap/DPI, native title buttons. Optionally integrate nav button title region only if native behavior preserved.
