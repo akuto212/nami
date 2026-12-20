@@ -18,7 +18,7 @@ def build():
              "-Clink-arg=/PDBALTPATH:%_PDB%", "-Clink-arg=/Brepro"]
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
     subprocess.run(["cargo", "build", "--locked", "--release", "--target-dir", BUILD,
-                    "--target", TARGET, "-p", "audio-spike", "--bins"], env=env, cwd=ROOT, check=True)
+                    "--target", TARGET, "-p", "nami", "--bins"], env=env, cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

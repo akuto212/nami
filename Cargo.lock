@@ -426,23 +426,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "audio-spike"
-version = "0.1.0"
-dependencies = [
- "image",
- "jellyfin-music-core",
- "libmpv2",
- "libmpv2-sys",
- "raw-window-handle",
- "sha2",
- "slint",
- "slint-build",
- "tokio",
- "windows",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2368,23 +2351,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
-name = "jellyfin-music-core"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.2.17",
- "image",
- "keyring-core",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "tokio",
- "toml",
- "windows-native-keyring-store",
-]
-
-[[package]]
 name = "jni"
 version = "0.22.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2790,6 +2756,40 @@ dependencies = [
  "indexmap",
  "rustc-hash 1.1.0",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "nami"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "libmpv2",
+ "libmpv2-sys",
+ "nami-core",
+ "raw-window-handle",
+ "sha2",
+ "slint",
+ "slint-build",
+ "tokio",
+ "windows",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "nami-core"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.2.17",
+ "image",
+ "keyring-core",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "toml",
+ "windows-native-keyring-store",
 ]
 
 [[package]]

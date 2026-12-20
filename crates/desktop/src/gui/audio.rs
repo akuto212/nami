@@ -3,7 +3,7 @@ use super::{View, display, update_time};
 use crate::{
     Backend, Controller, Event, Media, Message, Notice, Output, Player, Result, State, open_mpv,
 };
-use jellyfin_music_core::{
+use nami_core::{
     Original,
     app::{Command, Snapshot},
     jellyfin::{Report, Session},
@@ -85,7 +85,7 @@ enum Background {
     Send(Arc<Original>, f64, Report),
 }
 
-fn handle(app: &mut App<'_>, request: Request, revision: i32) -> jellyfin_music_core::app::Result {
+fn handle(app: &mut App<'_>, request: Request, revision: i32) -> nami_core::app::Result {
     let command = match request {
         Request::Start(queue) => return app.start(queue, 0., true),
         Request::Toggle => {
@@ -183,7 +183,7 @@ impl Owner {
         };
         let mut started = None;
         let mut active: Option<(u64, Arc<Original>)> = None;
-        let mut retry: Option<(Instant, jellyfin_music_core::app::Key)> = None;
+        let mut retry: Option<(Instant, nami_core::app::Key)> = None;
         let mut delay = 1;
         let mut last_report = Instant::now();
         let mut last_checkpoint = Instant::now();
@@ -251,7 +251,7 @@ impl Owner {
                             continue;
                         }
                         let failure = player.media().failure(binding.stream);
-                        if failure == Some(jellyfin_music_core::INTERRUPTED) {
+                        if failure == Some(nami_core::INTERRUPTED) {
                             app.event(binding.key, Event::Disconnected)?;
                             if app.wants_play() {
                                 retry = Some((

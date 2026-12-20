@@ -27,9 +27,9 @@ CRT = {
 MPV = "0cdea144d82472c0fa7b74e6184d30cbea123d2bcad9f4f8dec9bded4fccb62a"
 VULKAN = "9498883131ff5cf0519700bdcda52713c917b2355cc277af8fade5fd2fe45969"
 INTER = "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e"
-NAME = "Jellyfin Music Client"
-APP = "jellyfin-music.exe"
-PACK = "jellyfin-music-0.1.0-windows-x64-local"
+NAME = "nami"
+APP = "nami.exe"
+PACK = "nami-0.1.0-windows-x64-local"
 INPUTS = ROOT / "scripts/portable-inputs.json"
 
 
@@ -92,7 +92,7 @@ def add_rust(archive, licenses):
         "cargo", "metadata", "--offline", "--locked", "--format-version", "1",
         "--filter-platform", TARGET], cwd=ROOT))["packages"]
     active = subprocess.check_output([
-        "cargo", "tree", "--offline", "--locked", "--target", TARGET, "-p", "audio-spike",
+        "cargo", "tree", "--offline", "--locked", "--target", TARGET, "-p", "nami",
         "--edges", "normal,build", "--prefix", "none", "--format", "{p}"], cwd=ROOT).decode()
     active = {line.removesuffix(" (*)").removesuffix(" (proc-macro)") for line in active.splitlines()}
     checksums = {(p["name"], p["version"]):p["checksum"]

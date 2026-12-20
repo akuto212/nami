@@ -173,7 +173,7 @@ async fn fallback(item: &Item) -> Result<Option<Sheet>> {
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(8))
-        .user_agent(concat!("JellyfinMusicClient/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("nami/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| Error::Transport)?;
     let mut req = http.get("https://lrclib.net/api/get").query(&[

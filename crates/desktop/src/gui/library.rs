@@ -1,5 +1,5 @@
 use super::*;
-use jellyfin_music_core::{
+use nami_core::{
     settings::Section,
     storage::browse::{Card, Query, Shelf},
 };

@@ -9,7 +9,7 @@
 ```powershell
 & .\scripts\prepare-mpv.ps1
 Get-FileHash -Algorithm SHA256 -LiteralPath .\target\native\libmpv-2.dll, .\target\native\mpv.lib
-cargo build --locked -p audio-spike
+cargo build --locked -p nami
 ```
 
 Для запуска этой DLL нужен системный x64-загрузчик Vulkan даже при выключенном видео. Если скрипт предупредил о его отсутствии, проверьте установку драйвера устройства. Не подставляйте DLL из произвольного каталога или `PATH`. Отдельные `mpv.exe`, `ffmpeg.exe`, GNU toolchain и установка libmpv в систему не нужны.

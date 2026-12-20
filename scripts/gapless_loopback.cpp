@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
     wchar_t path[32768];
     DWORD size = ARRAYSIZE(path);
     if (!player || !QueryFullProcessImageNameW(player, 0, path, &size) ||
-        !wcsrchr(path, L'\\') || _wcsicmp(wcsrchr(path, L'\\'), L"\\audio-spike.exe")) return 1;
+        !wcsrchr(path, L'\\') || _wcsicmp(wcsrchr(path, L'\\'), L"\\nami-probe.exe")) return 1;
     CHECK(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
     AUDIOCLIENT_ACTIVATION_PARAMS params{};
     params.ActivationType = AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK;

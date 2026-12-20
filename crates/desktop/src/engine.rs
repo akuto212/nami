@@ -1,7 +1,7 @@
 //! MPV adapter. Only the worker accesses this handle or drains its event queue.
 use super::{Player, Result, prop};
-use jellyfin_music_core::app::{Action, AudioEngine, Format, Key, Snapshot};
 use libmpv2_sys as ffi;
+use nami_core::app::{Action, AudioEngine, Format, Key, Snapshot};
 use std::ffi::CStr;
 
 #[derive(Clone, Copy)]
@@ -192,7 +192,7 @@ impl<'a> Backend<'a> {
 }
 
 impl AudioEngine for Backend<'_> {
-    fn apply(&mut self, action: Action) -> jellyfin_music_core::app::Result {
+    fn apply(&mut self, action: Action) -> nami_core::app::Result {
         self.execute(action).map_err(|_| "MPV command failed")
     }
 }

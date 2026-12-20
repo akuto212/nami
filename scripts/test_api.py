@@ -66,7 +66,7 @@ if __name__ == "__main__":
         try:
             env = dict(os.environ, MOCK_DIR=folder, MOCK_PORT=str(server.server_port),
                        MOCK_PASSWORD=PASSWORD, NO_PROXY="127.0.0.1")
-            result = subprocess.run(["cargo", "test", "--locked", "-p", "jellyfin-music-core",
+            result = subprocess.run(["cargo", "test", "--locked", "-p", "nami-core",
                                      "--test", "mock", "--", "--ignored", "--nocapture"],
                                     capture_output=True, timeout=180, env=env)
         finally:

@@ -1,6 +1,6 @@
 #requires -Version 5.1
 # SPDX-License-Identifier: GPL-3.0-only
-# Pass the PID of a release audio-spike.exe. No command lines or paths are queried.
+# Pass the PID of a release nami-probe.exe. No command lines or paths are queried.
 param(
     [Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$ProcessId,
     [Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Seconds
@@ -9,22 +9,22 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-function Get-SpikeWrites {
+function Get-NamiWrites {
     $io = Get-CimInstance -Query "SELECT WriteTransferCount, WriteOperationCount FROM Win32_Process WHERE ProcessId = $ProcessId"
     if ($null -eq $io -or $null -eq $io.WriteTransferCount -or
-        $null -eq $io.WriteOperationCount -or $spike.HasExited) {
-        throw 'Cannot read I/O counters for the original audio-spike process.'
+        $null -eq $io.WriteOperationCount -or $probe.HasExited) {
+        throw 'Cannot read I/O counters for the original nami-probe process.'
     }
     return $io
 }
 
-$spike = [Diagnostics.Process]::GetProcessById($ProcessId)
+$probe = [Diagnostics.Process]::GetProcessById($ProcessId)
 try {
-    if ($spike.ProcessName -ne 'audio-spike') { throw 'Expected the PID of audio-spike.exe.' }
+    if ($probe.ProcessName -ne 'nami-probe') { throw 'Expected the PID of nami-probe.exe.' }
     # Keep a process handle throughout so PID reuse cannot mix measurements.
-    $null = $spike.Handle
+    $null = $probe.Handle
     $logical = [Environment]::ProcessorCount
-    $writesBefore = Get-SpikeWrites
+    $writesBefore = Get-NamiWrites
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $workingTotal = $privateTotal = $workingPeak = $privatePeak = 0L
     $cpuPeak = 0.0
@@ -32,13 +32,13 @@ try {
 
     for ($i = 0; $i -le $Seconds; $i++) {
         if ($i -gt 0) { Start-Sleep -Seconds 1 }
-        $spike.Refresh()
-        if ($spike.HasExited) { throw 'audio-spike exited before the measurement finished.' }
-        $cpu = $spike.TotalProcessorTime.TotalSeconds
+        $probe.Refresh()
+        if ($probe.HasExited) { throw 'nami-probe exited before the measurement finished.' }
+        $cpu = $probe.TotalProcessorTime.TotalSeconds
         $time = $clock.Elapsed.TotalSeconds
-        $working = $spike.WorkingSet64
-        $privateBytes = $spike.PrivateMemorySize64
-        $handles = $spike.HandleCount
+        $working = $probe.WorkingSet64
+        $privateBytes = $probe.PrivateMemorySize64
+        $handles = $probe.HandleCount
         if ($i -eq 0) {
             $firstCpu = $cpu
             $firstTime = $time
@@ -56,7 +56,7 @@ try {
         $handlesPeak = [Math]::Max($handlesPeak, $handles)
     }
 
-    $writesAfter = Get-SpikeWrites
+    $writesAfter = Get-NamiWrites
     $elapsed = $time - $firstTime
     [pscustomobject]@{
         Samples              = $Seconds + 1
@@ -76,5 +76,5 @@ try {
         WriteScope           = 'Process-wide I/O deltas (bytes and operations), including stdout. Disk writes are not isolated.'
     }
 } finally {
-    $spike.Dispose()
+    $probe.Dispose()
 }

@@ -14,19 +14,16 @@ use std::{
     time::Duration,
 };
 
-use jellyfin_music_core::{INTERRUPTED, Original, Server};
 use libmpv2::Mpv;
 use libmpv2_sys as ffi;
+use nami_core::{INTERRUPTED, Original, Server};
 
 use super::{Message, Result};
 
 pub struct Media {
     pub server: Server,
     pub files: Vec<Arc<Original>>,
-    pub catalog: Option<(
-        tokio::runtime::Handle,
-        jellyfin_music_core::storage::Database,
-    )>,
+    pub catalog: Option<(tokio::runtime::Handle, nami_core::storage::Database)>,
     pub resolved: Mutex<BTreeMap<u64, Arc<Original>>>,
     pub bytes: AtomicU64,
     pub failures: Mutex<BTreeMap<u64, &'static str>>,

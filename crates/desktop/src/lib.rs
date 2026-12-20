@@ -15,12 +15,12 @@ use std::{
 };
 
 use engine::{Backend, Notice};
-use jellyfin_music_core::Server;
-use jellyfin_music_core::{
+use libmpv2::{Format, Mpv};
+use nami_core::Server;
+use nami_core::{
     app::{Command as Control, Controller, Event, State},
     queue::{Queue, Repeat},
 };
-use libmpv2::{Format, Mpv};
 use sha2::{Digest, Sha256};
 use stream::{Media, Player};
 
@@ -465,7 +465,7 @@ fn playback(output: Output) -> Result<()> {
                     if decode {
                         return Err("unexpected end during seek check".into());
                     }
-                    if failure == Some(jellyfin_music_core::INTERRUPTED) {
+                    if failure == Some(nami_core::INTERRUPTED) {
                         app.event(binding.key, Event::Disconnected)?;
                         retry = Some((Instant::now() + Duration::from_secs(backoff), binding.key));
                         backoff = (backoff * 2).min(30);

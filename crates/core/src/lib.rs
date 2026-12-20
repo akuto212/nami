@@ -1,5 +1,9 @@
 //! Jellyfin playback and original audio transport.
 
+const APP_NAME: &str = "nami";
+// Only for moving the pre-rename profile and its account-scoped credential.
+const LEGACY_NAME: &str = "JellyfinMusicClient";
+
 pub mod app;
 pub mod artwork;
 pub mod lyrics;

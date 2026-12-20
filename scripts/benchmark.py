@@ -10,11 +10,11 @@ from test_jellyfin import local_server, seed_scroll_fixture, TARGET, HOST
 
 
 def executable():
-    build = subprocess.run(["cargo", "test", "--release", "--locked", "-p", "audio-spike",
+    build = subprocess.run(["cargo", "test", "--release", "--locked", "-p", "nami",
                             "--lib", "--no-run", "--message-format=json-render-diagnostics"],
                            stdout=subprocess.PIPE, check=True, encoding="utf-8")
     exe, = (item["executable"] for item in map(json.loads, build.stdout.splitlines())
-            if item.get("executable") and item["target"]["name"] == "audio_spike")
+            if item.get("executable") and item["target"]["name"] == "nami")
     return exe
 
 

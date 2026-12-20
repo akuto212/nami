@@ -85,7 +85,7 @@ def isolated_environment(cwd):
 
 def test_startup(app, cwd):
     # Only launch the packaged EXE. The UI integration suite tests graceful exit.
-    config = cwd/"profile/JellyfinMusicClient/config/settings.toml"
+    config = cwd/"profile/nami/config/settings.toml"
     with subprocess.Popen([app/APP], cwd=cwd, env=isolated_environment(cwd)) as process:
         try:
             deadline = time.monotonic() + 8
@@ -102,7 +102,7 @@ def test_startup(app, cwd):
 
 
 def test_probe(app, cwd):
-    exe = Path(shutil.copy2(PROFILE/"audio-spike.exe", app))
+    exe = Path(shutil.copy2(PROFILE/"nami-probe.exe", app))
     check_pe(exe)
     env = isolated_environment(cwd)
 

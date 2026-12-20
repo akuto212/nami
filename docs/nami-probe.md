@@ -1,6 +1,6 @@
 # Этап 0. Аудиопрототип Windows x64
 
-`audio-spike.exe` проверяет доставку исходного аудио из Jellyfin, работу libmpv и WASAPI. Это тестовый CLI без Slint. У него нет своей медиатеки, паролей, БД или постоянной очереди. [Результаты прогонов](../STATUS.md) и [критерии Gate 0](../AUDIO.md) ведутся отдельно.
+`nami-probe.exe` проверяет доставку исходного аудио из Jellyfin, работу libmpv и WASAPI. Это тестовый CLI без Slint. У него нет своей медиатеки, паролей, БД или постоянной очереди. [Результаты прогонов](../STATUS.md) и [критерии Gate 0](../AUDIO.md) ведутся отдельно.
 
 ## Сборка и проверки без воспроизведения
 
@@ -12,7 +12,7 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --release --locked
-& .\target\release\audio-spike.exe --probe
+& .\target\release\nami-probe.exe --probe
 & .\scripts\make-fixtures.ps1
 python -B scripts/test_transport.py --decode
 ```
@@ -41,7 +41,7 @@ python -B scripts/test_recovery.py --shared
 Использовать отдельную учётную запись с готовым пользовательским токеном и уже проиндексированными аудиофайлами. Пароль CLI не принимает. Проверить сертификат сервера и выбрать точный HTTPS-адрес, включая порт и префикс прокси. Запускать в отдельном сеансе PowerShell без расшифровки ввода в журнал. Не указывать токен в URL или в аргументах. Не использовать тестовый корень `JF_CA_PEM` для реального сервера.
 
 ```powershell
-$exe = '.\target\release\audio-spike.exe'
+$exe = '.\target\release\nami-probe.exe'
 $env:JF_URL = Read-Host 'Базовый HTTPS-адрес'
 $env:JF_ITEMS = Read-Host 'Один ID трека'
 $env:JF_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Токен тестовой сессии' -AsSecureString)).Password
@@ -92,4 +92,4 @@ MPV получает только адрес вида `jfprobe://0/1` (слот 
 
 Отчёты Jellyfin отключены в обычных прогонах. Отдельный скрипт `python -B scripts/test_session.py --confirm-one-report` отправляет Playing, Progress и Stopped для одного трека и проверяет сессию. Он требует свежего явного разрешения на запись в тестовой учётке, одного ID из 32 hex-символов и переменных окружения выше. Он может изменить историю и сохранённую позицию. Выполненный по согласованию однократный тест не следует повторять автоматически. [Download](jellyfin-references.md) тоже может создавать серверную запись и не используется как запасной путь.
 
-Для замера ресурсов запустить release-плеер, дождаться устойчивого воспроизведения. В отдельном PowerShell выполнить `& .\scripts\measure-spike.ps1 -ProcessId (Get-Process audio-spike).Id -Seconds 30`, когда запущен один экземпляр. Не запрашивать `status` в интервале замера. Скрипт опрашивает Windows примерно раз в секунду. CPU нормирован на логические процессоры. Working set и private bytes измерены раздельно. Счётчики записи охватывают все операции процесса, включая stdout. Для атрибуции ненулевых записей конкретным файлам потребуется отдельная трассировка.
+Для замера ресурсов запустить release-плеер, дождаться устойчивого воспроизведения. В отдельном PowerShell выполнить `& .\scripts\measure-nami.ps1 -ProcessId (Get-Process nami-probe).Id -Seconds 30`, когда запущен один экземпляр. Не запрашивать `status` в интервале замера. Скрипт опрашивает Windows примерно раз в секунду. CPU нормирован на логические процессоры. Working set и private bytes измерены раздельно. Счётчики записи охватывают все операции процесса, включая stdout. Для атрибуции ненулевых записей конкретным файлам потребуется отдельная трассировка.

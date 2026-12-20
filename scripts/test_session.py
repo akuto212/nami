@@ -48,7 +48,7 @@ def run():
     common = dict(ItemId=item, MediaSourceId=source["Id"], PlaySessionId=play_id)
     state = dict(common, CanSeek=True, IsPaused=False, IsMuted=False, VolumeLevel=5,
                  PlayMethod="DirectPlay")
-    exe = Path(__file__).resolve().parents[1] / "target/release/audio-spike.exe"
+    exe = Path(__file__).resolve().parents[1] / "target/release/nami-probe.exe"
     lines = queue.Queue()
     with subprocess.Popen([exe, "--shared"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True) as player:

@@ -7,7 +7,7 @@ mod preferences;
 mod tests;
 pub(crate) use audio::Request;
 use audio::Worker;
-use jellyfin_music_core::{
+use nami_core::{
     Original,
     app::{Command, Snapshot, State},
     artwork::Artwork,

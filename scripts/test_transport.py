@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 TARGET = Path(__file__).resolve().parents[1] / "target"
-EXE = TARGET / "release/audio-spike.exe"
+EXE = TARGET / "release/nami-probe.exe"
 FLAC = TARGET / "fixtures/16-44100.flac"
 ITEM = "0123456789abcdef0123456789abcdef"
 PREFIX = "/music/jellyfin"

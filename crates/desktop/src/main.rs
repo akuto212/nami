@@ -1,3 +1,4 @@
+#![windows_subsystem = "windows"]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    audio_spike::probe()
+    nami::gui::run()
 }

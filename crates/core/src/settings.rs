@@ -57,7 +57,23 @@ pub struct Paths {
 impl Paths {
     pub fn local() -> Result<Self> {
         let root = std::env::var_os("LOCALAPPDATA").ok_or(Error::Storage)?;
-        Self::under(PathBuf::from(root).join("JellyfinMusicClient"))
+        Self::from_app_data(Path::new(&root))
+    }
+    fn from_app_data(root: &Path) -> Result<Self> {
+        if !root.is_absolute() {
+            return Err(Error::Storage);
+        }
+        let current = root.join(crate::APP_NAME);
+        let previous = root.join(crate::LEGACY_NAME);
+        if !current.try_exists().map_err(|_| Error::Storage)?
+            && previous
+                .join("config/settings.toml")
+                .try_exists()
+                .map_err(|_| Error::Storage)?
+        {
+            fs::rename(previous, &current).map_err(|_| Error::Storage)?;
+        }
+        Self::under(current)
     }
     pub fn under(root: PathBuf) -> Result<Self> {
         if !root.is_absolute() {
@@ -119,6 +135,27 @@ impl Paths {
         settings.enabled_libraries = None;
         self.save(settings)
     }
+}
+
+#[test]
+fn rename_preserves_device_and_data_without_replacing_a_new_profile() {
+    let root = std::env::temp_dir().join(new_id().unwrap());
+    let old = root.join(crate::LEGACY_NAME);
+    let previous = Paths::under(old.clone()).unwrap();
+    let device = previous.load().unwrap().device;
+    fs::write(previous.data.join("marker"), b"data").unwrap();
+    let current = Paths::from_app_data(&root).unwrap();
+    assert!(!old.exists());
+    assert_eq!(current.load().unwrap().device, device);
+    assert_eq!(fs::read(current.data.join("marker")).unwrap(), b"data");
+    let other = Paths::under(old.clone()).unwrap().load().unwrap();
+    assert_ne!(other.device, device);
+    assert_eq!(
+        Paths::from_app_data(&root).unwrap().load().unwrap().device,
+        device
+    );
+    assert!(old.is_dir());
+    fs::remove_dir_all(root).unwrap();
 }
 
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {

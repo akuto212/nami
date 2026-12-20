@@ -1,5 +1,5 @@
 use super::*;
-use jellyfin_music_core::settings::{Accent, Section, Theme};
+use nami_core::settings::{Accent, Section, Theme};
 
 fn sections() -> [(Section, &'static str); 8] {
     [

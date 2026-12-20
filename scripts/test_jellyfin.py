@@ -258,11 +258,11 @@ if __name__ == "__main__":
         parser.error("--portable requires --ui in release mode")
     if args.ui:
         # Keep scale and test credentials out of build scripts and compiler inputs.
-        build = subprocess.run(["cargo", "test", "--locked", "--profile", "dev" if args.ui_debug else "release", "-p", "audio-spike",
+        build = subprocess.run(["cargo", "test", "--locked", "--profile", "dev" if args.ui_debug else "release", "-p", "nami",
                                 "--lib", "--no-run", "--message-format=json-render-diagnostics"],
                                stdout=subprocess.PIPE, check=True, encoding="utf-8")
         executables = [item["executable"] for item in map(json.loads, build.stdout.splitlines())
-                       if item.get("executable") and item["target"]["name"] == "audio_spike"]
+                       if item.get("executable") and item["target"]["name"] == "nami"]
         (ui_test,) = executables
     with local_server() as server:
         server.library()
@@ -314,7 +314,7 @@ if __name__ == "__main__":
                 raise RuntimeError("account data survived logout")
             print("PASS login, offline catalog, reconnect, SMTC, logout and process shutdown")
             raise SystemExit(0)
-        cmd = ["cargo", "test", "--locked", "-p", "jellyfin-music-core", "--test",
+        cmd = ["cargo", "test", "--locked", "-p", "nami-core", "--test",
                "local", "--", "--ignored"]
         with subprocess.Popen(cmd, env=env) as test:
             for marker in ("added", "removed"):

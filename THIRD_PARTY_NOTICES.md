@@ -1,6 +1,6 @@
-# Сторонние компоненты Jellyfin Music Client
+# Сторонние компоненты nami
 
-Windows x64 MSVC. Для кода [audio-spike](crates/desktop/Cargo.toml) и [jellyfin-music-core](crates/core/Cargo.toml) выбрана [GPL-3.0-only](LICENSE). У сторонних компонентов сохраняются собственные условия. **Проверка комплекта для распространения EXE и DLL ещё не завершена.** В переносимой сборке относительные ссылки на документацию, исходники и ресурсы относятся к каталогу `project` в отдельном архиве исходников.
+Windows x64 MSVC. Для кода [nami](crates/desktop/Cargo.toml) и [nami-core](crates/core/Cargo.toml) выбрана [GPL-3.0-only](LICENSE). У сторонних компонентов сохраняются собственные условия. **Проверка комплекта для распространения EXE и DLL ещё не завершена.** В переносимой сборке относительные ссылки на документацию, исходники и ресурсы относятся к каталогу `project` в отдельном архиве исходников.
 
 ## Прямые зависимости Rust
 
@@ -32,7 +32,7 @@ Windows x64 MSVC. Для кода [audio-spike](crates/desktop/Cargo.toml) и [j
 
 ```powershell
 cargo metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-msvc
-cargo tree --locked -p audio-spike --target x86_64-pc-windows-msvc -e normal,build --prefix none --no-dedupe --format '{p} [{l}]' | Sort-Object -Unique
+cargo tree --locked -p nami --target x86_64-pc-windows-msvc -e normal,build --prefix none --no-dedupe --format '{p} [{l}]' | Sort-Object -Unique
 ```
 
 В метаданных 122 внешних пакета. Вторая команда выводит имена, версии и лицензии 109 пакетов, из них 2 собственных и 107 внешних. Дерево включает инструменты сборки и процедурные макросы. Состав поставляемого бинарника проверяется отдельно.

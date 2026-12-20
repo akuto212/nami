@@ -1,5 +1,5 @@
 [package]
-name = "jellyfin-music-core"
+name = "nami-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

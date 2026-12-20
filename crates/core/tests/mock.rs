@@ -1,4 +1,4 @@
-use jellyfin_music_core::{
+use nami_core::{
     jellyfin::{Client, Error},
     storage::Database,
     sync::Synchronizer,

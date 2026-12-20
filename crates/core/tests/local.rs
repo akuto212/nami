@@ -1,7 +1,7 @@
 //! The harness supplies a disposable local server and a private test CA.
-use jellyfin_music_core::jellyfin::{Client, Error};
-use jellyfin_music_core::{queue::Queue, settings::Paths, storage::Checkpoint};
-use jellyfin_music_core::{storage::Database, sync::Synchronizer};
+use nami_core::jellyfin::{Client, Error};
+use nami_core::{queue::Queue, settings::Paths, storage::Checkpoint};
+use nami_core::{storage::Database, sync::Synchronizer};
 use std::env;
 
 #[test]
@@ -73,8 +73,7 @@ fn isolated_account() {
         let album = page.items[0].album_id.as_deref().unwrap();
         let tag = page.items[0].album_primary_image_tag.as_deref().unwrap();
         let artwork =
-            jellyfin_music_core::artwork::Artwork::new(&paths, db.clone(), session.clone())
-                .unwrap();
+            nami_core::artwork::Artwork::new(&paths, db.clone(), session.clone()).unwrap();
         // Fill the disposable cache to its byte limit before fetching a real thumbnail.
         let cache = paths.cache.join(account.scope());
         std::fs::create_dir_all(&cache).unwrap();
@@ -121,7 +120,7 @@ fn isolated_account() {
         })
         .await
         .unwrap();
-        use jellyfin_music_core::jellyfin::Report;
+        use nami_core::jellyfin::Report;
         session.report(&source, 0., Report::Playing).await.unwrap();
         session
             .report(
@@ -147,11 +146,11 @@ fn isolated_account() {
             .find(|t| &t.id == first)
             .unwrap()
             .key;
-        let sheet = jellyfin_music_core::lyrics::load(&db, &session, key)
+        let sheet = nami_core::lyrics::load(&db, &session, key)
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(sheet.source, jellyfin_music_core::lyrics::Source::Jellyfin);
+        assert_eq!(sheet.source, nami_core::lyrics::Source::Jellyfin);
         assert_eq!(sheet.lines[0].ms, Some(500));
         assert_eq!(sheet.at(2000), Some(1));
         let second = &page.items[1].id;
@@ -229,12 +228,43 @@ fn isolated_account() {
         assert!(state.muted && state.queue.is_wave());
         reopened.close().await.unwrap();
         session.save().await.unwrap();
+        // Emulate the previous build using only this disposable account's credential.
+        let store: std::sync::Arc<keyring_core::CredentialStore> =
+            windows_native_keyring_store::Store::new().unwrap();
+        let scoped = |name| {
+            keyring_core::Entry::new_in_store_with_modifiers(
+                &store,
+                name,
+                &account.scope(),
+                &[("persistence", "Local")].into(),
+            )
+            .unwrap()
+        };
+        let current = scoped("nami");
+        let previous = scoped("JellyfinMusicClient");
+        assert!(matches!(
+            previous.get_password(),
+            Err(keyring_core::Error::NoEntry)
+        ));
+        previous
+            .set_password(&current.get_password().unwrap())
+            .unwrap();
+        current.delete_credential().unwrap();
         let restored = client.restore(account.clone()).await.unwrap();
+        assert!(matches!(
+            previous.get_password(),
+            Err(keyring_core::Error::NoEntry)
+        ));
+        assert!(current.get_password().is_ok());
         assert_eq!(
             session.libraries().await.unwrap().len(),
             restored.libraries().await.unwrap().len()
         );
         restored.logout().await.unwrap();
+        assert!(matches!(
+            current.get_password(),
+            Err(keyring_core::Error::NoEntry)
+        ));
         paths.forget(&mut settings).unwrap();
         assert!(paths.load().unwrap().account.is_none());
         assert!(!paths.data.join(account.scope()).exists());

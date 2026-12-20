@@ -68,15 +68,27 @@ impl Account {
         tokio::task::spawn_blocking(move || {
             let store: Arc<CredentialStore> =
                 windows_native_keyring_store::Store::new().map_err(|_| Error::Vault)?;
-            let entry = Entry::new_in_store_with_modifiers(
-                &store,
-                "JellyfinMusicClient",
-                &scope,
-                &[("persistence", "Local")].into(),
-            )
-            .map_err(|_| Error::Vault)?;
+            let scoped = |name: &str| {
+                Entry::new_in_store_with_modifiers(
+                    &store,
+                    name,
+                    &scope,
+                    &[("persistence", "Local")].into(),
+                )
+                .map_err(|_| Error::Vault)
+            };
+            let entry = scoped(crate::APP_NAME)?;
             match op {
-                Vault::Read => entry.get_password(),
+                Vault::Read => match entry.get_password() {
+                    Err(keyring_core::Error::NoEntry) => {
+                        let previous = scoped(crate::LEGACY_NAME)?;
+                        let token = previous.get_password().map_err(|_| Error::Vault)?;
+                        entry.set_password(&token).map_err(|_| Error::Vault)?;
+                        previous.delete_credential().map_err(|_| Error::Vault)?;
+                        Ok(token)
+                    }
+                    result => result,
+                },
                 Vault::Write(secret) => entry.set_password(&secret).map(|_| String::new()),
                 Vault::Delete => match entry.delete_credential() {
                     Err(keyring_core::Error::NoEntry) | Ok(()) => Ok(String::new()),
@@ -186,7 +198,8 @@ impl Client {
             .pop_if_empty()
             .extend(path);
         let mut auth = format!(
-            r#"MediaBrowser Client="Jellyfin Music Client", Device="Windows", DeviceId="{}", Version="{}""#,
+            r#"MediaBrowser Client="{}", Device="Windows", DeviceId="{}", Version="{}""#,
+            crate::APP_NAME,
             self.device,
             env!("CARGO_PKG_VERSION")
         );
@@ -848,6 +861,11 @@ mod tests {
             .unwrap();
         assert_eq!(request.url().path(), "/jf/UserViews");
         assert!(request.headers()[AUTHORIZATION].is_sensitive());
+        assert!(
+            request.headers()[AUTHORIZATION]
+                .as_bytes()
+                .starts_with(b"MediaBrowser Client=\"nami\",")
+        );
         assert!(!format!("{request:?}").contains("mocksecret"));
     }
 }
