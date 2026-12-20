@@ -1,4 +1,5 @@
 //! Account-local SQLite connection, owned by a single blocking worker.
+pub mod browse;
 use crate::jellyfin::{Account, Error, Item, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{path::PathBuf, thread, time::Duration};
@@ -16,10 +17,18 @@ fn migrate(db: &Connection) -> Result<()> {
         "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
     )?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    db.create_collation("catalog_order", |a, b| {
+        a.chars()
+            .flat_map(char::to_lowercase)
+            .cmp(b.chars().flat_map(char::to_lowercase))
+    })?;
     match version {
         0 => db.execute_batch(include_str!("storage/schema.sql"))?,
-        1 => {}
+        1 | 2 => {}
         _ => return Err(Error::Storage),
+    }
+    if version < 2 {
+        db.execute_batch(include_str!("storage/browse.sql"))?;
     }
     Ok(())
 }

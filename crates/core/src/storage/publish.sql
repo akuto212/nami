@@ -24,6 +24,10 @@ INSERT OR IGNORE INTO artists
 INSERT OR IGNORE INTO credits
     SELECT t.key,json_extract(a.value,'$.Id'),0 FROM tracks t,json_each(t.payload,'$.ArtistItems') a
     UNION ALL SELECT t.key,json_extract(a.value,'$.Id'),1 FROM tracks t,json_each(t.payload,'$.AlbumArtists') a;
+DELETE FROM album_search;
+INSERT INTO album_search(rowid,name) SELECT rowid,name FROM albums;
+DELETE FROM artist_search;
+INSERT INTO artist_search(rowid,name) SELECT rowid,name FROM artists;
 DELETE FROM playlists;
 INSERT INTO playlists SELECT id,title FROM lists;
 INSERT INTO playlist_entries SELECT e.playlist,e.position,e.entry,t.key

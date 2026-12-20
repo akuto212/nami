@@ -1,0 +1,12 @@
+BEGIN IMMEDIATE;
+CREATE INDEX tracks_order ON tracks(title COLLATE catalog_order,key);
+CREATE INDEX favorites_order ON tracks(favorite,title COLLATE catalog_order,key);
+CREATE INDEX albums_order ON albums(name COLLATE catalog_order,id);
+CREATE INDEX artists_order ON artists(name COLLATE catalog_order,id);
+CREATE INDEX playlists_order ON playlists(title COLLATE catalog_order,id);
+CREATE VIRTUAL TABLE album_search USING fts5(name,tokenize='unicode61');
+INSERT INTO album_search(rowid,name) SELECT rowid,name FROM albums;
+CREATE VIRTUAL TABLE artist_search USING fts5(name,tokenize='unicode61');
+INSERT INTO artist_search(rowid,name) SELECT rowid,name FROM artists;
+PRAGMA user_version=2;
+COMMIT;
