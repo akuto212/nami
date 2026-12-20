@@ -75,8 +75,35 @@ fn isolated_account() {
         let artwork =
             jellyfin_music_core::artwork::Artwork::new(&paths, db.clone(), session.clone())
                 .unwrap();
+        // Fill the disposable cache to its byte limit before fetching a real thumbnail.
+        let cache = paths.cache.join(account.scope());
+        std::fs::create_dir_all(&cache).unwrap();
+        let catalog = paths.data.join(account.scope()).join("catalog.sqlite3");
+        let index = rusqlite::Connection::open(catalog).unwrap();
+        for n in 0..32 {
+            let key = format!("{n:064x}");
+            std::fs::File::create_new(cache.join(&key))
+                .unwrap()
+                .set_len(8 * 1024 * 1024)
+                .unwrap();
+            index
+                .execute("INSERT INTO artwork VALUES(?,8388608,?)", (&key, n))
+                .unwrap();
+        }
         let image = artwork.get(album, tag, 64).await.unwrap();
         assert_eq!(image.dimensions(), (64, 64));
+        assert!(!cache.join(format!("{:064x}", 0)).exists());
+        assert!(cache.join(format!("{:064x}", 1)).is_file());
+        let disk_bytes: u64 = std::fs::read_dir(cache)
+            .unwrap()
+            .map(|entry| entry.unwrap().metadata().unwrap().len())
+            .sum();
+        let indexed: i64 = index
+            .query_row("SELECT SUM(size) FROM artwork", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(disk_bytes, u64::try_from(indexed).unwrap());
+        assert!((248 * 1024 * 1024 + 1..=256 * 1024 * 1024).contains(&indexed));
+        drop(index);
         assert!(std::sync::Arc::ptr_eq(
             &image,
             &artwork.get(album, tag, 64).await.unwrap()

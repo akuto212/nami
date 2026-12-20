@@ -85,7 +85,7 @@ class Process:
         kernel.CloseHandle(self.handle)
 
 
-def measure(pids, output, seconds, running=lambda: True, phase=lambda: "unclassified"):
+def measure(pids, output, seconds, running=lambda: True, phase=lambda: "unclassified", startup=False):
     processes = []
     gpu = GPU()
     try:
@@ -94,7 +94,8 @@ def measure(pids, output, seconds, running=lambda: True, phase=lambda: "unclassi
         with output.open("x", encoding="utf-8") as file:
             start = time.perf_counter()
             prev = None
-            for i in range(seconds+1):
+            samples = [i/20 for i in range(20)] if startup else [0]
+            for i in [*samples, *range(1, seconds+1)]:
                 time.sleep(max(0, start+i-time.perf_counter()))
                 if not running():
                     break
@@ -108,7 +109,7 @@ def measure(pids, output, seconds, running=lambda: True, phase=lambda: "unclassi
                 row = {key:sum(item[key] for item in rows) for key in rows[0]}
                 if prev:
                     row["cpu_pct"] = 100*(row["cpu_s"]-prev["cpu_s"])/(t-prev["time"])/os.cpu_count()
-                row.update(time=t, phase=phase(), gpu=gpu.usage(pids), processes=len(rows))
+                row.update(time=t, phase=phase(), gpu=gpu.usage(pids) if i>=1 else None, processes=len(rows))
                 print(json.dumps(row), file=file, flush=True)
                 prev = row
     finally:

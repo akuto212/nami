@@ -22,8 +22,11 @@ def run(exe, server, client, output, mode):
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith(("JF_", "LOCAL_TEST_"))}
     env.update(LOCAL_TEST_PORT=str(server.https), LOCAL_TEST_CA=str(server.tmp / "root.pem"),
                LOCAL_TEST_PASSWORD=server.password, LOCAL_TEST_DIR=str(client),
-               BENCH_MODE=mode, SLINT_SCALE_FACTOR="1", NO_PROXY=HOST)
+               BENCH_MODE=mode, SLINT_SCALE_FACTOR="1", NO_PROXY=HOST,
+               SLINT_DEBUG_PERFORMANCE="refresh_lazy,console")
     filename = client / "phase"
+    if filename.exists():
+        filename.write_text("launch", encoding="utf-8")
     def phase():
         try:
             return filename.read_text(encoding="utf-8") or "transition"
@@ -45,7 +48,7 @@ def run(exe, server, client, output, mode):
             stdout=log, stderr=subprocess.STDOUT, env=env) as test:
         try:
             measure([test.pid], output.with_suffix(".jsonl"), 2700 if mode=="full" else 190,
-                    running, phase)
+                    running, phase, startup=mode=="full")
             code = test.wait(timeout=10)
         finally:
             if test.poll() is None:

@@ -77,3 +77,18 @@ fn shuffle_preserves_membership_and_unshuffle_restores_pending_order() {
     assert_eq!(tracks(&q), pending);
     assert_eq!(q.current().unwrap().track, 0);
 }
+
+#[test]
+fn wave_bounds_history_and_never_appends_an_extra_pass() {
+    let mut q = Queue::wave(1..=37);
+    for _ in 0..10_000 {
+        assert!(q.advance(true));
+        assert!(q.upcoming().len() < 37);
+        assert!(q.history.len() <= 512);
+    }
+    assert_eq!(q.history.len(), 512);
+    for _ in 0..512 {
+        assert!(q.back());
+    }
+    assert!(!q.back());
+}

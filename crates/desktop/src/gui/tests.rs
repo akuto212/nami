@@ -628,24 +628,7 @@ fn window_with_temporary_jellyfin() {
     });
     launch(ui, paths, settings, Some(ca.clone())).unwrap();
     if outcome.borrow().is_err() {
-        let paths = Paths::under(env::var_os("LOCAL_TEST_DIR").unwrap().into()).unwrap();
-        let settings = paths.load().unwrap();
-        if let Some(account) = settings.account
-            && account
-                .base()
-                .starts_with(&format!("https://127.0.0.1:{port}/"))
-        {
-            let client = Client::new(account.base(), &settings.device, Some(&ca)).unwrap();
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap()
-                .block_on(async {
-                    if let Ok(session) = client.restore(account).await {
-                        let _ = session.logout().await;
-                    }
-                });
-        }
+        cleanup_interrupted_session(port, &ca);
     }
     outcome.borrow().as_ref().unwrap();
     if let Some((started, _)) = exit_started.borrow().as_ref() {
@@ -676,4 +659,25 @@ fn closing_cancels_pending_network_work() {
                 .is_none()
         );
     });
+}
+
+fn cleanup_interrupted_session(port: u16, ca: &[u8]) {
+    let paths = Paths::under(env::var_os("LOCAL_TEST_DIR").unwrap().into()).unwrap();
+    let settings = paths.load().unwrap();
+    if let Some(account) = settings.account
+        && account
+            .base()
+            .starts_with(&format!("https://127.0.0.1:{port}/"))
+    {
+        let client = Client::new(account.base(), &settings.device, Some(ca)).unwrap();
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                if let Ok(session) = client.restore(account).await {
+                    let _ = session.logout().await;
+                }
+            });
+    }
 }

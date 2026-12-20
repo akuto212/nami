@@ -23,33 +23,14 @@ fn performance() {
     let weak = ui.as_weak();
     let timer = Rc::new(Timer::default());
     let tick = Rc::downgrade(&timer);
-    let draws = Rc::new(Cell::new(0u64));
-    let frames = draws.clone();
-    let render_stats = Rc::new(RefCell::new(Vec::new()));
-    let render_log = render_stats.clone();
-    let mut before = Instant::now();
-    let notifier = ui
-        .window()
-        .set_rendering_notifier(move |state, _| match state {
-            slint::RenderingState::BeforeRendering => before = Instant::now(),
-            slint::RenderingState::AfterRendering => {
-                frames.set(frames.get() + 1);
-                if render_log.borrow().len() < 20000 {
-                    render_log
-                        .borrow_mut()
-                        .push((origin.elapsed().as_millis(), before.elapsed().as_micros()));
-                }
-            }
-            _ => {}
-        });
-    eprintln!("BENCH render_notifier={}", notifier.is_ok());
+    let mut last_scroll = None::<Instant>;
+    let mut intervals = Vec::new();
     let done = Rc::new(Cell::new(false));
     let finished = done.clone();
     let mut step = 0;
     let mut switched = 0;
     let mut scroll = 0;
     let mut last = origin;
-    let mut last_draws = 0;
     let mut expected = String::new();
     let mut previous = 0.;
     let poll = Duration::from_millis(50);
@@ -58,16 +39,16 @@ fn performance() {
         let timer = tick.upgrade().unwrap();
         let p = ui.global::<Playback>();
         let lib = ui.global::<Library>();
+        let position =
+            f64::from_bits(MEASURED_POSITION.load(std::sync::atomic::Ordering::Relaxed)) as f32;
         let mut mark = |stage: &str| {
             eprintln!(
-                "BENCH mark={stage} at_ms={} prev_ms={} draws={} position={:.3}",
+                "BENCH mark={stage} at_ms={} prev_ms={} position={:.3}",
                 origin.elapsed().as_millis(),
                 last.elapsed().as_millis(),
-                draws.get() - last_draws,
-                p.get_seconds()
+                position
             );
             last = Instant::now();
-            last_draws = draws.get();
             fs::write(folder.join("phase"), stage).unwrap();
         };
         let sleep =
@@ -123,8 +104,8 @@ fn performance() {
                 play("Песня 1");
                 ui.invoke_browse(0);
             }
-            6 if p.get_playing() && p.get_seconds() > 0.3 && p.get_details().contains("44100") => {
-                previous = p.get_seconds();
+            6 if p.get_playing() && position > 0.3 && p.get_details().contains("44100") => {
+                previous = position;
                 mark("flac16");
                 sleep(300);
             }
@@ -134,15 +115,12 @@ fn performance() {
                 } else {
                     2.
                 };
-                if !p.get_playing() || p.get_seconds() - previous < required {
-                    eprintln!(
-                        "BENCH playback stalled step={step} position={}",
-                        p.get_seconds()
-                    );
+                if !p.get_playing() || position - previous < required {
+                    eprintln!("BENCH playback stalled step={step} position={}", position);
                     let _ = ui.hide();
                     return;
                 }
-                previous = p.get_seconds();
+                previous = position;
                 match step {
                     7 => {
                         ui.window().set_minimized(true);
@@ -150,6 +128,7 @@ fn performance() {
                         sleep(300);
                     }
                     8 => {
+                        assert!(ui.window().is_minimized());
                         ui.window().set_minimized(false);
                         mark("continuous");
                         sleep(1200);
@@ -170,9 +149,9 @@ fn performance() {
             10 if p.get_playing()
                 && p.get_title() == "Песня 2"
                 && p.get_details().contains("96000")
-                && p.get_seconds() > 0.3 =>
+                && position > 0.3 =>
             {
-                previous = p.get_seconds();
+                previous = position;
                 mark("flac24");
                 sleep(300);
             }
@@ -182,16 +161,14 @@ fn performance() {
             13 if !lib.get_loading()
                 && lib.get_count() >= 3
                 && !ui.global::<Prefs>().get_syncing()
-                && p.get_seconds() > previous =>
+                && position > previous =>
             {
                 mark("switches");
                 ui.invoke_browse(1);
             }
             14 if ui.get_page() == 1 && !lib.get_loading() && lib.get_count() == 3 => {
                 if !expected.is_empty()
-                    && (p.get_title() != expected.as_str()
-                        || p.get_seconds() < 0.1
-                        || !p.get_playing())
+                    && (p.get_title() != expected.as_str() || position < 0.1 || !p.get_playing())
                 {
                     return;
                 }
@@ -216,6 +193,9 @@ fn performance() {
             17 if lib.get_count() == 10003 && !lib.get_loading() => {
                 assert!(lib.get_rows().row_count() <= 200);
                 if scroll < 100 {
+                    if let Some(previous) = last_scroll.replace(Instant::now()) {
+                        intervals.push(previous.elapsed().as_micros());
+                    }
                     ui.window().dispatch_event(WindowEvent::PointerScrolled {
                         position: LogicalPosition::new(120., 300.),
                         delta_x: 0.,
@@ -224,7 +204,11 @@ fn performance() {
                     scroll += 1;
                     return;
                 }
-                eprintln!("BENCH last_offset={}", lib.get_offset());
+                eprintln!(
+                    "BENCH last_offset={} scroll_intervals_us={intervals:?}",
+                    lib.get_offset()
+                );
+                assert!(lib.get_offset() > 9800);
                 mark("search");
                 ui.invoke_browse(7);
             }
@@ -248,10 +232,10 @@ fn performance() {
         }
         step += 1;
     });
-    launch(ui, paths, settings, Some(ca)).unwrap();
-    eprintln!("BENCH exit_ms={}", origin.elapsed().as_millis());
-    for (at, micros) in render_stats.borrow().iter() {
-        eprintln!("FRAME {at} {micros}");
+    launch(ui, paths, settings, Some(ca.clone())).unwrap();
+    if !done.get() {
+        cleanup_interrupted_session(port, &ca);
     }
+    eprintln!("BENCH exit_ms={}", origin.elapsed().as_millis());
     assert!(done.get());
 }

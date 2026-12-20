@@ -230,3 +230,48 @@ impl Database {
         self.call(move |db| q.keys_in(db)).await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn list_and_search_use_order_indexes_and_fts() {
+        let db = Connection::open_in_memory().unwrap();
+        super::super::migrate(&db).unwrap();
+        for (shelf, index) in [
+            (Shelf::Tracks, "tracks_order"),
+            (Shelf::Favorites, "favorites_order"),
+            (Shelf::Artists, "artists_order"),
+            (Shelf::Albums, "albums_order"),
+            (Shelf::Playlists, "playlists_order"),
+        ] {
+            let mut query = Query::new(shelf);
+            for (term, descending) in [("", false), ("", true), ("песня", false)] {
+                query.term = term.into();
+                query.descending = descending;
+                let Selection {
+                    columns,
+                    from,
+                    order,
+                    args,
+                } = query.selection();
+                let mut stmt=db.prepare(&format!("EXPLAIN QUERY PLAN SELECT {columns} {from} ORDER BY {order} LIMIT 100 OFFSET 8000")).unwrap();
+                let plan = stmt
+                    .query_map(params_from_iter(args), |r| r.get::<_, String>(3))
+                    .unwrap()
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .unwrap()
+                    .join("\n");
+                if term.is_empty() {
+                    assert!(
+                        plan.contains(index) && !plan.contains("TEMP B-TREE FOR ORDER BY"),
+                        "{plan}"
+                    );
+                } else {
+                    assert!(plan.contains("VIRTUAL TABLE INDEX"), "{plan}");
+                }
+            }
+        }
+    }
+}
