@@ -78,8 +78,14 @@ fn clock(seconds: f64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
+#[cfg(test)]
+static MEASURED_POSITION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 fn update_time(view: &View, snap: &Snapshot) {
-    let elapsed = clock(snap.position);
+    let playing = snap.state == State::Playing;
+    let position = snap.position;
+    #[cfg(test)]
+    MEASURED_POSITION.store(position.to_bits(), std::sync::atomic::Ordering::Relaxed);
     let seconds = snap.position as f32;
     let total = snap.duration.unwrap_or_default() as f32;
     let progress = snap
@@ -87,8 +93,13 @@ fn update_time(view: &View, snap: &Snapshot) {
         .filter(|n| *n > 0.)
         .map_or(0., |n| (snap.position / n).clamp(0., 1.)) as f32;
     view.show(move |ui| {
+        // Updating the progress binding schedules redraws even on a hidden swap chain.
+        // On restore the next audio tick catches up. Pauses still publish the final position.
+        if playing && ui.window().is_minimized() {
+            return;
+        }
         let p = ui.global::<Playback>();
-        p.set_elapsed(elapsed.into());
+        p.set_elapsed(clock(position).into());
         p.set_progress(progress);
         p.set_total(total);
         p.set_seconds(seconds);
@@ -775,6 +786,7 @@ fn wire(ui: &AppWindow, view: &View) {
 }
 
 pub fn run() -> crate::Result<()> {
+    crate::native::restrict_search()?;
     let paths = Paths::local().map_err(|_| "LocalAppData unavailable")?;
     let settings = paths.load().map_err(|_| "Cannot read settings")?;
     slint::BackendSelector::new()

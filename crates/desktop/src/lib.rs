@@ -521,6 +521,7 @@ fn playback(output: Output) -> Result<()> {
     }
 }
 pub fn probe() -> Result<()> {
+    crate::native::restrict_search()?;
     let mut args = env::args().skip(1);
     let mode = args.next();
     if args.next().is_some() {

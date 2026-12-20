@@ -12,6 +12,8 @@ fn main() {
     assert!(lib.is_file(), "Run scripts/prepare-mpv.ps1 first");
     println!("cargo:rustc-link-search=native={}", native.display());
     // Let the process verify and preload the exact DLL before our first mpv call.
+    // Resolve static imports only in the executable directory and System32.
+    println!("cargo:rustc-link-arg=/DEPENDENTLOADFLAG:0xA00");
     println!("cargo:rustc-link-lib=delayimp");
     println!("cargo:rustc-link-arg=/DELAYLOAD:libmpv-2.dll");
     let config = slint_build::CompilerConfiguration::new()
