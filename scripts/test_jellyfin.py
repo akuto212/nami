@@ -116,20 +116,26 @@ class LocalServer:
         self.token = login["AccessToken"]
         print("PASS local Jellyfin 12.4, loopback listeners, verified TLS and temporary account")
 
-    def add_track(self, n):
+    def add_track(self, n, benchmark=False):
         album = self.music / "Artist" / "Album"
         album.mkdir(parents=True, exist_ok=True)
         path = album / f"{n:02}.flac"
-        subprocess.run(["ffmpeg", "-v", "error", "-i", TARGET / "fixtures/gapless-a.flac",
-                        "-t", "5", "-c:a", "flac", "-metadata", f"title=Песня {n}",
+        source = ["-i", TARGET / "fixtures/gapless-a.flac", "-t", "5"]
+        if benchmark:
+            high = n == 2
+            source = ["-stream_loop", "6" if n == 1 else "1", "-i",
+                      TARGET / "fixtures" / ("24-96000.flac" if high else "16-44100.flac"),
+                      "-t", "1860" if n == 1 else "330", "-sample_fmt", "s32" if high else "s16"]
+        subprocess.run(["ffmpeg", "-v", "error", *source,
+                        "-c:a", "flac", "-metadata", f"title=Песня {n}",
                         "-metadata", "artist=Исполнитель", "-metadata", "album=Альбом",
                         "-metadata", f"track={n}", path], check=True)
         path.with_suffix(".lrc").write_text("[00:00.50]Начало\n[00:02.00]Строка", encoding="utf-8")
         return path
 
-    def library(self):
+    def library(self, benchmark=False):
         for n in range(1, 4):
-            self.add_track(n)
+            self.add_track(n, benchmark)
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=purple:s=320x320",
                         "-frames:v", "1", self.music / "Artist" / "Album" / "cover.jpg"], check=True)
         options = {"EnableRealtimeMonitor": False, "EnableLUFSScan": False,
