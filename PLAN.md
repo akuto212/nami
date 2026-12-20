@@ -33,9 +33,9 @@
 - [x] Проверка: все экраны в обеих темах, search Cyrillic, 10k+ items, all context actions, playlist writes, screen switch with active track, no unnecessary repeated queries.
 
 ## 5. Windows и устойчивость
-- [ ] SMTC/metainfo/artwork/media keys, approved shortcuts, keyboard access, window resize/Snap/DPI, native title buttons. Optionally integrate nav button title region only if native behavior preserved.
-- [ ] RU/EN strings, restore geometry, sync status, all error/empty states, min-size/overflow, reduced motion. Full process shutdown; no tray.
-- [ ] Проверка: system media controls, minimized playback, relaunch at paused state, logout/account isolation, offline cached catalog, reconnect cancellation, no background process.
+- [x] SMTC/metainfo/artwork/media keys, approved shortcuts, keyboard access, window resize/Snap/DPI, native title buttons. Optionally integrate nav button title region only if native behavior preserved.
+- [x] RU/EN strings, restore geometry, sync status, all error/empty states, min-size/overflow, reduced motion. Full process shutdown; no tray.
+- [x] Проверка: system media controls, minimized playback, relaunch at paused state, logout/account isolation, offline cached catalog, reconnect cancellation, no background process.
 
 ## 6. Оптимизация, упаковка, проверка релиза
 - [ ] Run OPTIMIZATION.md baseline, fix measured bottlenecks, rerun comparable tests; no feature cuts or quality changes. Verify SQL/FTS and cache/queue bounds.
