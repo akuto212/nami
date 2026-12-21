@@ -8,10 +8,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Use x64 PowerShell on Windows.' }
 
-$asset = 'mpv-dev-x86_64-20261210-git-afd386480c.7z'
-$url = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/$asset"
-$archiveHash = '9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5'
-$dllHash = '0cdea144d82472c0fa7b74e6184d30cbea123d2bcad9f4f8dec9bded4fccb62a'
+$asset = 'libmpv-audio-x86_64-v0.42.0-1.7z'
+$url = "https://github.com/Uyanide/mpv-winbuild-audio/releases/download/v0.42.0-1/$asset"
+$archiveHash = '1da3d28d5b4c68fdb9ad7ef5c70f151e1e78da07d3fdea50394d7cb38b30c475'
+$dllHash = 'acb92e6d5eeabc1d329a96095eb58e533e479dedf80c02f3553fddd3e1867055'
 $libHash = 'bd90e5da40135c953970f35727d683cc3e7c2f5340a01d0147dbc4422f750c6f'
 
 function Assert-PinnedFile([string]$Path, [string]$Expected) {
@@ -24,7 +24,7 @@ function Assert-PinnedFile([string]$Path, [string]$Expected) {
 
 $target = Join-Path (Split-Path -Parent $PSScriptRoot) 'target'
 $cache = Join-Path $target 'mpv'
-$native = Join-Path $target 'native'
+$native = Join-Path $target 'native-audio'
 foreach ($directory in $target, $cache, $native) {
     if ([IO.Directory]::CreateDirectory($directory).Attributes -band [IO.FileAttributes]::ReparsePoint) {
         throw "Refusing to write through a reparse point: $directory"
@@ -57,7 +57,7 @@ try {
     # Windows tar can lose non-ASCII characters in command-line paths.
     Push-Location -LiteralPath $stage
     try {
-        & "$env:SystemRoot\System32\tar.exe" -xf $asset -- libmpv-2.dll
+        & "$env:SystemRoot\System32\tar.exe" -xf $asset --strip-components 1 -- libmpv-audio-x86_64-v0.42.0-1/libmpv-2.dll
     } finally {
         Pop-Location
     }
@@ -83,9 +83,6 @@ try {
     Assert-PinnedFile (Join-Path $native 'mpv.lib') $libHash
     if (!(Test-Path -LiteralPath $cached)) { [IO.File]::Move($inputFile, $cached) }
     Write-Output "Verified libmpv-2.dll and mpv.lib in $native"
-    if (!(Test-Path -LiteralPath "$env:SystemRoot\System32\vulkan-1.dll")) {
-        Write-Warning 'Missing system Vulkan loader. This libmpv build requires it even for audio only.'
-    }
 } finally {
     foreach ($path in $inputFile, $dll, $def, $lib) { [IO.File]::Delete($path) }
     [IO.Directory]::Delete($stage)

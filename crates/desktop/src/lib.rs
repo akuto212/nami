@@ -37,13 +37,12 @@ fn open_mpv(output: Output) -> Result<Mpv> {
     native::load()?;
     // SAFETY: native::load pinned the delay-loaded module. No context is needed.
     let abi = unsafe { libmpv2_sys::mpv_client_api_version() };
-    if abi != (2 << 16 | 7) {
+    if abi != (2 << 16 | 6) {
         return Err("unexpected libmpv client ABI".into());
     }
     let mpv = Mpv::with_initializer(|init| {
         for (key, value) in [
             ("config", "no"),
-            ("load-scripts", "no"),
             ("terminal", "no"),
             ("msg-level", "all=no,ao/wasapi=v"),
             ("access-references", "no"),
@@ -531,7 +530,7 @@ pub fn probe() -> Result<()> {
         Some("--probe") => {
             let mpv = open_mpv(Output::Shared)?;
             println!(
-                "{} API=2.7 paused={} volume={} ao={} device={}",
+                "{} API=2.6 paused={} volume={} ao={} device={}",
                 prop(&mpv, "mpv-version"),
                 prop(&mpv, "pause"),
                 prop(&mpv, "volume"),
@@ -589,12 +588,19 @@ mod tests {
     #[test]
     fn probe_is_paused_without_effects_or_fixed_format() {
         let mpv = open_mpv(Output::Shared).unwrap();
+        // The pinned build has no Lua, JavaScript or C plugin loader. mpv only
+        // registers this option when at least one of those engines is present.
+        assert!(matches!(
+            mpv.get_property::<String>("load-scripts"),
+            Err(libmpv2::Error::Raw(
+                libmpv2_sys::mpv_error_MPV_ERROR_PROPERTY_NOT_FOUND
+            ))
+        ));
         for (key, value) in [
             ("pause", "yes"),
             ("vid", "no"),
             ("vo", "null"),
             ("force-window", "no"),
-            ("load-scripts", "no"),
             ("gapless-audio", "weak"),
             ("cache-on-disk", "no"),
             ("replaygain", "no"),

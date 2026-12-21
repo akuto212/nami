@@ -21,7 +21,7 @@ libmpv через Rust crate libmpv2; MPV основной движок, GStream
 |---|---|
 | `vid=no`, audio-only | не декодировать видео/album art через MPV |
 | `vo=null`, `force-window=no` | без окна/рендеринга |
-| `config=no` | не наследовать чужой mpv.conf и скрипты; проверить `load-scripts=no` |
+| `config=no` | не наследовать чужой mpv.conf и скрипты; в закреплённой сборке проверять отсутствие `load-scripts`, поскольку движки скриптов исключены |
 | `gapless-audio=weak` | не фиксировать первый формат для всех последующих |
 | `prefetch-playlist=yes` | проверять реальное поведение с одним следующим URL, отмену и лимиты |
 | `replaygain=no` | проверить exact enum используемой версии |

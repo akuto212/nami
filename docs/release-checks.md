@@ -12,6 +12,7 @@ cargo build --locked --workspace --release --target x86_64-pc-windows-msvc
 cargo build --locked --workspace --release
 python -B scripts/test_api.py
 python -B scripts/test_transport.py --decode
+python -B scripts/test_pcm.py --https
 python -B scripts/test_jellyfin.py --temporary-server
 python -B scripts/test_portable.py target/packages/local1 --startup
 python -B scripts/test_jellyfin.py --temporary-server --ui --scale 1 --portable target/packages/local1
@@ -24,7 +25,7 @@ python -B scripts/test_jellyfin.py --temporary-server --ui --scale 1 --portable 
 ## Чистая Windows x64
 
 1. На чистом снимке Windows без Rust, Visual Studio, MPV и дополнительных установленных сред выполнения зафиксировать сборку ОС, модель GPU, драйвер и выход звука. Под обычным пользователем проверить SHA-256. Распаковать в папку с пробелами и кириллицей, например `Музыка и тест`. Ничего не добавлять в PATH.
-2. Запустить `nami.exe` из другой рабочей папки. Проверить окно входа, системную рамку, закрытие и повторный запуск. В списке модулей процесса проверить путь libmpv, CRT и загрузчика Vulkan. Для libmpv ожидается каталог `native`, для CRT каталог приложения или системная библиотека. Не должно быть зависимостей из рабочего каталога, каталога разработки или PATH. [Параметр линкера MSVC](https://learn.microsoft.com/en-us/cpp/build/reference/dependentloadflag?view=msvc-170) задаёт ограничения для статических импортов.
+2. Запустить `nami.exe` из другой рабочей папки. Проверить окно входа, системную рамку, закрытие и повторный запуск. В списке модулей процесса проверить пути libmpv и CRT. Для libmpv ожидается каталог `native-audio`, для CRT каталог приложения или системная библиотека. Не должно быть зависимостей из рабочего каталога, каталога разработки или PATH. [Параметр линкера MSVC](https://learn.microsoft.com/en-us/cpp/build/reference/dependentloadflag?view=msvc-170) задаёт ограничения для статических импортов.
 3. Подключить выделенный HTTPS Jellyfin с доверенным сертификатом. Выполнить функциональные проверки ниже. При ошибке записать название компонента, код и шаг без секретов. Если требуется установка недостающей DLL, тест не пройден.
 4. После закрытия проверить отсутствие процесса и его потомков. Переместить распакованную папку и повторить запуск. Проверить восстановление очереди на паузе, затем выход из тестовой учётки и удаление её кэша. Не удалять данные других аккаунтов.
 

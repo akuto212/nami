@@ -9,7 +9,7 @@ import tempfile
 import time
 import zipfile
 
-from package_windows import APP, CRT, MPV, NAME, PACK, PROFILE, VULKAN, digest, verified
+from package_windows import APP, CRT, MPV, NAME, PACK, PROFILE, digest, verified
 
 
 def checksums(file, expected):
@@ -34,14 +34,17 @@ def extract_checked(package, dest):
     paths = {p.relative_to(app).as_posix() for p in app.rglob("*") if p.is_file()}
     checksums(app/"SHA256SUMS", paths-{"SHA256SUMS"})
     root = {APP, "LICENSE", "THIRD_PARTY_NOTICES.md", "README.md", "SHA256SUMS",
-            "native/libmpv-2.dll", "native/vulkan-1.dll", *CRT}
+            "native-audio/libmpv-2.dll", *CRT}
     if {p for p in paths if not p.startswith("licenses/")} != root:
         raise ValueError("Unexpected runtime files")
     verified(app/APP, digest(PROFILE/APP))
     for dll, sha in CRT.items():
         verified(app/dll, sha)
-    verified(app/"native/libmpv-2.dll", MPV)
-    verified(app/"native/vulkan-1.dll", VULKAN)
+    verified(app/"native-audio/libmpv-2.dll", MPV)
+    for component in ("mpv", "ffmpeg", "libass", "libplacebo", "fribidi", "harfbuzz",
+                      "freetype", "zlib", "mingw-w64-runtime", "gcc-runtime"):
+        if not any((app/"licenses/libmpv/licenses"/component).iterdir()):
+            raise ValueError("Missing native notices for " + component)
     return app
 
 
@@ -75,6 +78,9 @@ def check_pe(binary):
     info = subprocess.check_output([tools[-1], "/headers", "/loadconfig", binary])
     if b"8664 machine" not in info or b"0A00 Dependent Load Flag" not in info:
         raise ValueError("Unexpected PE architecture or DLL policy")
+    imports = subprocess.check_output([tools[-1], "/dependents", binary.parent/"native-audio/libmpv-2.dll"])
+    if b"vulkan-1.dll" in imports.lower():
+        raise ValueError("Unexpected Vulkan runtime dependency")
 
 
 def isolated_environment(cwd):
@@ -112,9 +118,9 @@ def test_probe(app, cwd):
     for name in ("libmpv-2.dll", "vulkan-1.dll"):
         (cwd/name).write_bytes(b"invalid")
     result = run()
-    if result.returncode or b"API=2.7 paused=yes" not in result.stdout+result.stderr:
+    if result.returncode or b"API=2.6 paused=yes" not in result.stdout+result.stderr:
         raise RuntimeError("Probe failed in portable layout")
-    for dll in (app/"native").glob("*.dll"):
+    for dll in (app/"native-audio").glob("*.dll"):
         with dll.open("r+b") as f:
             original = f.read(1)
             f.seek(0)

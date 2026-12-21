@@ -22,7 +22,6 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           ./scripts/prepare-mpv.ps1
           ./scripts/prepare-ui.ps1
-          python -B scripts/package_windows.py --test-runtime
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked

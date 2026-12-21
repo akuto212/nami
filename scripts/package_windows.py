@@ -24,12 +24,13 @@ CRT = {
     "vcruntime140.dll": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
     "vcruntime140_1.dll": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
 }
-MPV = "0cdea144d82472c0fa7b74e6184d30cbea123d2bcad9f4f8dec9bded4fccb62a"
-VULKAN = "9498883131ff5cf0519700bdcda52713c917b2355cc277af8fade5fd2fe45969"
+MPV = "acb92e6d5eeabc1d329a96095eb58e533e479dedf80c02f3553fddd3e1867055"
+AUDIO = "libmpv-audio-x86_64-v0.42.0-1"
+AUDIO_SHA = "1da3d28d5b4c68fdb9ad7ef5c70f151e1e78da07d3fdea50394d7cb38b30c475"
 INTER = "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e"
 NAME = "nami"
 APP = "nami.exe"
-PACK = "nami-0.1.0-windows-x64-local"
+PACK = "nami-0.1.0-windows-x64-audio-local"
 INPUTS = ROOT / "scripts/portable-inputs.json"
 
 
@@ -44,14 +45,9 @@ def verified(path, expected):
     return path
 
 
-RUNTIME = "vulkan-runtime-1.4.370.0.zip"
-
-
-def fetch(runtime_only=False):
+def fetch():
     CACHE.mkdir(parents=True, exist_ok=True)
     for name, spec in json.loads(INPUTS.read_text()).items():
-        if runtime_only and name != RUNTIME:
-            continue
         dest = CACHE / name
         if not dest.exists():
             with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
@@ -77,7 +73,7 @@ def entry_info(name):
     info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
     info.create_system = 0
     info.external_attr = 0x20
-    info.compress_type = (zipfile.ZIP_STORED if name.endswith((".crate", ".zip", ".gz"))
+    info.compress_type = (zipfile.ZIP_STORED if name.endswith((".crate", ".zip", ".gz", ".xz"))
                           else zipfile.ZIP_DEFLATED)
     return info
 
@@ -148,17 +144,16 @@ def add_upstream(archive, licenses):
         file = CACHE / name
         if name.endswith(".txt"):
             shutil.copyfile(file, texts/name)
-        elif name.endswith(".tar.gz"):
+        elif name.endswith((".tar.gz", ".tar.xz")):
             if name != "skia-binaries.tar.gz":
                 add_file(archive, "upstream/"+name, file)
-            if name not in ("skia-binaries.tar.gz", "ffmpeg.tar.gz", "mpv.tar.gz"):
                 continue
             with tarfile.open(file) as tar:
                 for entry in tar:
                     base = Path(entry.name).name
                     if not entry.isfile() or entry.name.count("/") != 1:
                         continue
-                    if name == "skia-binaries.tar.gz" and base.endswith(".lib"):
+                    if base.endswith(".lib"):
                         expected = hashlib.sha256(tar.extractfile(entry).read()).hexdigest()
                         built = list((PROFILE / "build").glob(f"skia-bindings-*/out/skia/{base}"))
                         if not built or not all(digest(lib)==expected for lib in built):
@@ -200,20 +195,22 @@ def verify_binary(path):
                 raise RuntimeError(f"Local build path in {path.name}")
 
 
-def install_native(native, terms=None):
-    native.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(verified(ROOT/"target/native/libmpv-2.dll", MPV), native/"libmpv-2.dll")
-    with zipfile.ZipFile(CACHE/RUNTIME) as vk:
-        prefix = "VulkanRT-X64-1.4.370.0-Components/"
-        if terms:
-            (terms/"VulkanRT-License.txt").write_bytes(vk.read(prefix+"VulkanRT-License.txt"))
-        (native/"vulkan-1.dll").write_bytes(vk.read(prefix+"x64/vulkan-1.dll"))
-    verified(native/"vulkan-1.dll", VULKAN)
+def install_native(native, terms):
+    native.mkdir()
+    shutil.copyfile(verified(ROOT/"target/native-audio/libmpv-2.dll", MPV), native/"libmpv-2.dll")
+    # Keep upstream notices and the complete dependency/feature manifest with the DLL.
+    archive = verified(ROOT/"target/mpv"/(AUDIO+".7z"), AUDIO_SHA)
+    dest = terms/"libmpv"
+    dest.mkdir()
+    subprocess.run(["tar.exe", "-xf", archive, "--strip-components", "1",
+                    AUDIO+"/BUILDINFO.txt", AUDIO+"/licenses"], cwd=dest, check=True)
+    if MPV not in (dest/"BUILDINFO.txt").read_text(encoding="utf-8"):
+        raise ValueError("Unexpected libmpv manifest")
 
 
 def assemble(dest):
     folder = dest / NAME
-    native = folder / "native"
+    native = folder / "native-audio"
     terms = folder / "licenses"
     terms.mkdir(parents=True)
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
@@ -243,15 +240,8 @@ def assemble(dest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--label")
-    mode.add_argument("--test-runtime", action="store_true",
-                      help="Prepare pinned runtime DLLs next to Cargo debug tests on CI")
+    parser.add_argument("--label", required=True)
     args = parser.parse_args()
-    if args.test_runtime:
-        fetch(runtime_only=True)
-        install_native(ROOT / "target/debug/deps/native")
-        raise SystemExit(0)
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", args.label):
         raise SystemExit("use a new alphanumeric label")
     output = ROOT / "target/packages" / args.label

@@ -20,11 +20,9 @@ Windows x64 MSVC. Для кода [nami](crates/desktop/Cargo.toml) и [nami-cor
 
 ## Нативная библиотека
 
-[Сборка shinchiro от 10 декабря 2026 г.](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210) используется локально. [Источник архива, SHA-256 и способ проверки](docs/native-mpv.md) закреплены отдельно. `mpv.lib` создаётся из списка экспортов DLL при подготовке сборки. Архив, DLL и библиотека импорта в репозиторий не входят.
+В nami используется [Uyanide/mpv-winbuild-audio v0.42.0-1](https://github.com/Uyanide/mpv-winbuild-audio/releases/tag/v0.42.0-1), Windows x86_64. Условия для DLL по данным автора — LGPL-2.1-or-later. Рецепт сборки опубликован под MIT. Версии, происхождение и контрольные суммы записаны в [описании сборки](docs/native-mpv.md) и [манифесте](scripts/portable-inputs.json).
 
-- **libmpv-2.dll** — `v0.42.0-269-gafd386480`. В ресурсе файла указано `Copyright © 2000-2026 mpv/MPlayer/mplayer2 projects` и GPL-2.0-or-later. См. [Copyright mpv этой ревизии](https://github.com/mpv-player/mpv/blob/afd386480c27e8556e9fdef503a9ca82ab754d4f/Copyright).
-- **FFmpeg** — в DLL обнаружена строка `N-129782-ga08586ab6`. Для сочетания `--enable-gpl --enable-version3` из [рецепта](https://github.com/shinchiro/mpv-winbuild-cmake/blob/75033c1e5b207aee88d0c44a5839331ba64dfb5d/packages/ffmpeg.cmake) действует [GPL v3](https://github.com/FFmpeg/FFmpeg/blob/a08586ab61540afbf523538f6896af8969a22483/LICENSE.md). Полная конфигурация FFmpeg внутри этой DLL не установлена.
-- **OpenSSL** — в DLL обнаружена строка `OpenSSL 4.2.0-dev`. Для ветки разработки указана [Apache-2.0](https://openssl-library.org/source/license/). Точная ревизия требует подтверждения. Условия сборки с OpenSSL 3 и новее отражены в [configure FFmpeg](https://github.com/FFmpeg/FFmpeg/blob/a08586ab61540afbf523538f6896af8969a22483/configure).
+В каталоге `licenses/libmpv` поставляются BUILDINFO.txt с параметрами компиляции и оригинальные уведомления mpv 0.42.0, FFmpeg 9.1, libass, libplacebo, FreeType, FriBidi, HarfBuzz, zlib, GCC и MinGW-w64. Клиент использует WASAPI. Видеовывод, скрипты, плагины и Vulkan в libmpv выключены.
 
 ## Проверка состава
 
@@ -44,7 +42,7 @@ Jellyfin Server, спецификация OpenAPI, Gelly, Feishin и yamusic-rs 
 1. Сверить фактический состав EXE и DLL, включая статически связанные библиотеки, с исходниками, версиями, патчами и параметрами сборки. Подготовить полные тексты лицензий и применимые уведомления всех включённых компонентов. В частности, проверить [состав ring](https://docs.rs/crate/ring/0.17.14/source/LICENSE), уведомления Unicode и требования [Apache-2.0, § 4](https://www.apache.org/licenses/LICENSE-2.0.html#redistribution).
 2. Для Rust-привязок приложить LGPL v2.1 и уведомление об их использовании. Проверить возможность изменить привязки и заново скомпоновать приложение из предоставленных исходников по [LGPL v2.1, § 6(a)](https://spdx.org/licenses/LGPL-2.1.html). Динамически загружается сама libmpv, а Rust-привязки собираются в составе приложения.
 3. Проверить включение частей IJG из FFmpeg, сохранить сведения об изменениях и при необходимости добавить в документацию [предписанную атрибуцию](https://github.com/FFmpeg/FFmpeg/blob/a08586ab61540afbf523538f6896af8969a22483/libavcodec/jfdctfst.c#L14-L21) — «this software is based in part on the work of the Independent JPEG Group».
-4. При публикации бинарников в сети приложить текст [GPL v3](LICENSE) и предоставить соответствующий исходный код (Corresponding Source), включая необходимые исходники библиотек, патчи и скрипты сборки и установки. Рядом со ссылкой на бинарники указать, как получить эти исходники без доплаты по § 6(d). В архиве `mpv-dev` такого комплекта нет.
+4. При публикации бинарников в сети приложить текст [GPL v3](LICENSE) и предоставить соответствующий исходный код (Corresponding Source), включая необходимые исходники библиотек, патчи и скрипты сборки и установки. Рядом со ссылкой на бинарники указать, как получить эти исходники без доплаты по § 6(d). Проверить также полноту исходников статических зависимостей DLL и возможность перелинковки.
 
 ## Уведомления из прямых зависимостей
 
@@ -123,8 +121,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ## Этап 6. Локальный комплект Windows x64
 
 - `licenses/rust.json` содержит версии, репозитории, выражения лицензий, ссылки на тексты и SHA-256 для 352 пакетов активного дерева Cargo с зависимостями сборки. Файлы `.crate` в каталоге `registry` архива исходников сверены с Cargo.lock. Некоторые пакеты участвуют только в компиляции. Скачать дополнительные тексты и исходники можно по [закреплённым адресам](scripts/portable-inputs.json). Копия манифеста включена в `licenses`.
-- Официальный [Vulkan Runtime LunarG](https://vulkan.lunarg.com/sdk/home) 1.4.370.0, x64, файл `vulkan-1.dll`. Лицензии MIT и Apache-2.0, атрибуции Khronos, LunarG, Valve и других участников приведены в `licenses/VulkanRT-License.txt`. Исходники Vulkan-Loader v1.4.370 в `upstream`. [Руководство загрузчика](https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderApplicationInterface.md).
 - Microsoft Visual C++ 2022 CRT 14.44.35112 x64, `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`. Файлы Microsoft из `VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CRT` скопированы без изменений. Хеши закреплены в [упаковщике](scripts/package_windows.py). Условия поставки нужно проверить по лицензии установленного инструментария и [списку Microsoft](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution).
-- В `upstream` входят архивы mpv, FFmpeg, mpv-winbuild-cmake, Skia и Vulkan-Loader. В `fonts` сохранён исходный архив Inter. Библиотеки Skia сверяются с бинарным архивом rust-skia. Тексты лицензий Skia, mpv и FFmpeg лежат в `licenses/upstream`.
+- В `upstream` входят рецепт mpv-winbuild-audio, девять архивов из его versions.env и исходники Skia. В `fonts` сохранён исходный архив Inter. Библиотеки Skia сверяются с бинарным архивом rust-skia. Лицензия Skia находится в `licenses/upstream`. Заголовки Vulkan нужны при компиляции libplacebo. Бинарная библиотека Vulkan в комплект не входит.
 
 Перед публикацией сопоставить бинарные зависимости с точными исходниками, локальными патчами, скриптами, параметрами сборки и уведомлениями, включая вложенные зависимости Skia и статически связанные библиотеки [libmpv и FFmpeg](docs/native-mpv.md). Проверить доступность полного Corresponding Source по [GPLv3, раздел 6](https://www.gnu.org/licenses/gpl-3.0.html#section6). Наличие архивов основных проектов само по себе этого не подтверждает.

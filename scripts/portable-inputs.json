@@ -7,13 +7,37 @@
     "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
     "url": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-APACHE"
   },
+  "audio-build.tar.gz": {
+    "sha256": "ba6a75e7a5b0f0af662c3b9b4c5238aa16d14c75aa39cf6d189a96af8c4a8300",
+    "url": "https://codeload.github.com/Uyanide/mpv-winbuild-audio/tar.gz/4360720395665820d5b5c53e228b77e48d2c0bfb"
+  },
   "clipboard-win.txt": {
     "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
     "url": "https://raw.githubusercontent.com/DoumanAsh/clipboard-win/a71229f8eab05000491982a0e6b4b3e66b3e0c6c/LICENSE"
   },
-  "ffmpeg.tar.gz": {
-    "sha256": "521849f1aebd1ef21940c011b23a87ce9ff81ec8fcdb576dc21eb832e472fe53",
-    "url": "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/a08586ab61540afbf523538f6896af8969a22483"
+  "ffmpeg-9.1.tar.xz": {
+    "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
+  },
+  "freetype-2.15.0.tar.xz": {
+    "sha256": "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5",
+    "url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz"
+  },
+  "fribidi-1.0.18.tar.xz": {
+    "sha256": "1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f",
+    "url": "https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz"
+  },
+  "harfbuzz-15.2.0.tar.xz": {
+    "sha256": "e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb",
+    "url": "https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz"
+  },
+  "libass-0.17.5.tar.xz": {
+    "sha256": "2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc",
+    "url": "https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz"
+  },
+  "libplacebo-v7.387.0.tar.gz": {
+    "sha256": "f9e62d3774a9c4cfd198ec3abaa88294aaade2e31c04d5ab02bcf4abc98b1df5",
+    "url": "https://github.com/haasn/libplacebo/archive/refs/tags/v7.387.0.tar.gz"
   },
   "lyon_geom.txt": {
     "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
@@ -23,9 +47,9 @@
     "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
     "url": "https://raw.githubusercontent.com/nical/lyon/56219c95c658d4f39de7b190d98e57d5773ba241/LICENSE-MIT"
   },
-  "mpv.tar.gz": {
-    "sha256": "9800478bc34bc075f986cbac1578ed494c28c26ef4608907f60469d3d33302ef",
-    "url": "https://codeload.github.com/mpv-player/mpv/tar.gz/afd386480c27e8556e9fdef503a9ca82ab754d4f"
+  "mpv-v0.42.0.tar.gz": {
+    "sha256": "bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd",
+    "url": "https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz"
   },
   "profiling.txt": {
     "sha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
@@ -51,16 +75,12 @@
     "sha256": "a7083ef3dd41a65eeb2162c2c091b0082e2724fb4c6ed029b363c7840d244ecd",
     "url": "https://raw.githubusercontent.com/DioxusLabs/taffy/639f0acdd20f914f847abffbeaa903d66cae4882/LICENSE.md"
   },
-  "vulkan-loader.tar.gz": {
-    "sha256": "10450ebbc1a06dca207be7db6dae0e5a8b1c499a21bb0e26407b48e01ce550c5",
-    "url": "https://codeload.github.com/KhronosGroup/Vulkan-Loader/tar.gz/refs/tags/v1.4.370"
+  "vulkan-headers-74d8a6cb930c68ef617b202c3ff3c59d919e086b.tar.gz": {
+    "sha256": "75967a8288ff16044a86d1af462b96d2e75c435937efb75f2bb4102ab0382f29",
+    "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/74d8a6cb930c68ef617b202c3ff3c59d919e086b.tar.gz"
   },
-  "vulkan-runtime-1.4.370.0.zip": {
-    "sha256": "c6da9e9a9cd77302e93fa4d1c5e1bbe7587abad80108d5dbebebe0d9ee9dd82f",
-    "url": "https://sdk.lunarg.com/sdk/download/1.4.370.0/windows/vulkan-runtime-components.zip"
-  },
-  "winbuild.tar.gz": {
-    "sha256": "19a47c6a1bc99342771f142ed3f57d1b3d0fd7c07331fab4c66f63a22bce617f",
-    "url": "https://codeload.github.com/shinchiro/mpv-winbuild-cmake/tar.gz/75033c1e5b207aee88d0c44a5839331ba64dfb5d"
+  "zlib-1.4.tar.xz": {
+    "sha256": "4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c",
+    "url": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz"
   }
 }

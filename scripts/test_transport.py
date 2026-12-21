@@ -89,7 +89,7 @@ class Fixture(BaseHTTPRequestHandler):
             source = {"Id": "Orig", "Protocol": "File", "Size": path.stat().st_size,
                       "SupportsDirectPlay": True, "IsInfiniteStream": False,
                       "IsRemote": False, "RequiresOpening": False,
-                      "MediaStreams": [{"Type": "Audio", "Codec": "flac", "BitDepth": bits,
+                      "MediaStreams": [{"Type": "Audio", "Codec": getattr(server, "codec", "flac"), "BitDepth": bits,
                                         "SampleRate": rate, "Channels": 2}]}
             return self.reply(200, json.dumps({"MediaSources": [source]}).encode(),
                               {"Content-Type": "application/json"})
@@ -144,7 +144,8 @@ class Fixture(BaseHTTPRequestHandler):
             start += 1
             end += 1
         self.reply(200 if server.case == "200" else 206, body, {
-            "Content-Type": "audio/flac", "Content-Range": f"bytes {start}-{end}/{size}"})
+            "Content-Type": "application/octet-stream" if hasattr(server, "codec") else "audio/flac",
+            "Content-Range": f"bytes {start}-{end}/{size}"})
 
 
 def environment(port, tmp, ids):

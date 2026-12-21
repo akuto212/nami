@@ -6,7 +6,7 @@ fn main() {
         "x86_64-pc-windows-msvc",
         "Gate 0 requires Windows x64 MSVC"
     );
-    let native = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/native");
+    let native = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/native-audio");
     let lib = native.join("mpv.lib");
     println!("cargo:rerun-if-changed={}", lib.display());
     assert!(lib.is_file(), "Run scripts/prepare-mpv.ps1 first");

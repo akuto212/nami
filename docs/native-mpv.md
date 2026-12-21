@@ -1,4 +1,4 @@
-# libmpv для аудиопрототипа на Windows x64
+# libmpv для nami на Windows x64
 
 ## Подготовка
 
@@ -8,49 +8,54 @@
 
 ```powershell
 & .\scripts\prepare-mpv.ps1
-Get-FileHash -Algorithm SHA256 -LiteralPath .\target\native\libmpv-2.dll, .\target\native\mpv.lib
+Get-FileHash -Algorithm SHA256 -LiteralPath .\target\native-audio\libmpv-2.dll, .\target\native-audio\mpv.lib
 cargo build --locked -p nami
 ```
 
-Для запуска этой DLL нужен системный x64-загрузчик Vulkan даже при выключенном видео. Если скрипт предупредил о его отсутствии, проверьте установку драйвера устройства. Не подставляйте DLL из произвольного каталога или `PATH`. Отдельные `mpv.exe`, `ffmpeg.exe`, GNU toolchain и установка libmpv в систему не нужны.
+После подготовки нужны только библиотеки Windows и комплект nami. Установка Vulkan и отдельного MPV не требуется. Для локального архива можно передать `-Archive` в prepare-mpv.ps1. Скрипт проверяет контрольные суммы и не заменяет существующие файлы с несовпадающими хешами.
 
-Скрипт сохраняет проверенный архив в `target/mpv/`. В [процессе публикации](https://github.com/shinchiro/mpv-winbuild-cmake/blob/75033c1e5b207aee88d0c44a5839331ba64dfb5d/.github/workflows/mpv_clang.yml) автор оставляет только 30 последних релизов. Для повторной установки после `cargo clean` сохраните локальную копию архива вне репозитория. Например, из PowerShell можно передать путь к уже сохранённому файлу.
+## Основной вариант с 21.12.2026
 
-```powershell
-& .\scripts\prepare-mpv.ps1 -Archive "$HOME\Downloads\mpv-dev-x86_64-20261210-git-afd386480c.7z"
-```
-
-Контрольные суммы обязательны и для локального файла. При расхождении скрипт завершается с ошибкой и сохраняет существующие файлы. Уберите из `target/mpv/` или `target/native/` только конфликтующий файл после проверки его происхождения. Другие сборки и `latest` автоматически не подставляются. Архив, DLL и библиотека импорта остаются вне Git.
-
-## Источник и проверка
-
-Использована [сторонняя сборка shinchiro](https://mpv.io/installation/) для обычного x86-64, выпуск [20261210](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210), [запуск сборки](https://github.com/shinchiro/mpv-winbuild-cmake/actions/runs/48435676886). [Архив mpv-dev](https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-dev-x86_64-20261210-git-afd386480c.7z) сверен с полем `digest` [GitHub Releases API](https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/assets/858006627). У DLL нет подписи Authenticode. SHA-256 закрепляет байты скачанного выпуска, гарантий воспроизводимой сборки из исходников нет.
+[Uyanide/mpv-winbuild-audio v0.42.0-1](https://github.com/Uyanide/mpv-winbuild-audio/releases/tag/v0.42.0-1), Windows x86_64. Используются mpv 0.42.0, libmpv C API 2.6, FFmpeg 9.1 и WASAPI. Клиент проверяет точную версию API. [libmpv2 7.0.1](https://docs.rs/crate/libmpv2/7.0.1/source/src/mpv.rs) проверяет совместимость по старшей версии. Заголовки client.h и stream_cb.h в архиве DLL побайтно совпали с [исходниками mpv](https://github.com/mpv-player/mpv/tree/v0.42.0/include/mpv). Все 54 экспортируемых имени `mpv_*` сохранены.
 
 | Файл | Байт | SHA-256 |
 |---|---:|---|
-| `mpv-dev-x86_64-20261210-git-afd386480c.7z` | 32 156 873 | `9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5` |
-| `libmpv-2.dll` | 123 267 584 | `0cdea144d82472c0fa7b74e6184d30cbea123d2bcad9f4f8dec9bded4fccb62a` |
+| [libmpv-audio-x86_64-v0.42.0-1.7z](https://github.com/Uyanide/mpv-winbuild-audio/releases/download/v0.42.0-1/libmpv-audio-x86_64-v0.42.0-1.7z) | 4 491 299 | `1da3d28d5b4c68fdb9ad7ef5c70f151e1e78da07d3fdea50394d7cb38b30c475` |
+| `libmpv-2.dll` | 15 708 832 | `acb92e6d5eeabc1d329a96095eb58e533e479dedf80c02f3553fddd3e1867055` |
 | `mpv.lib` | 13 206 | `bd90e5da40135c953970f35727d683cc3e7c2f5340a01d0147dbc4422f750c6f` |
 
-После проверки архива скрипт извлекает в отдельный временный каталог только `libmpv-2.dll`, проверяет её хеш и читает таблицу экспортов через [DUMPBIN](https://learn.microsoft.com/en-us/cpp/build/reference/dumpbin-options). Из имён `mpv_*` формируется [файл определений](https://learn.microsoft.com/en-us/cpp/build/reference/building-an-import-library-and-export-file), из него `rust-lld -flavor link /lib /machine:x64` создаёт `mpv.lib`. Упакованная в архив GNU-библиотека `libmpv.dll.a` не используется. Во время подготовки никакие файлы из архива не исполняются.
+Хеш архива сверялся с [GitHub Releases API](https://api.github.com/repos/Uyanide/mpv-winbuild-audio/releases/tags/v0.42.0-1), хеш DLL — с информацией из релиза. Независимая пересборка самой DLL не проводилась.
 
-Версия mpv по ресурсу DLL — `v0.42.0-269-gafd386480`. Заголовок [client.h](https://github.com/mpv-player/mpv/blob/afd386480c27e8556e9fdef503a9ca82ab754d4f/include/mpv/client.h) и файл из архива совпали по SHA-256 (`ba4e134b75ad48ccda90c56292b04a5222b815795682bfb946300ab6edbbb12a`). Версия C API — 2.7. [libmpv2 7.0.1](https://docs.rs/crate/libmpv2/7.0.1/source/src/lib.rs) объявляет 2.2 и [проверяет старшую версию](https://docs.rs/crate/libmpv2/7.0.1/source/src/mpv.rs). Набор из 54 имён функций совпадает с [libmpv2-sys 4.0.1](https://docs.rs/crate/libmpv2-sys/4.0.1/source/pregenerated_bindings.rs). Поведение опций и свойств требует отдельных проверок по [руководству данной ревизии](https://github.com/mpv-player/mpv/tree/afd386480c27e8556e9fdef503a9ca82ab754d4f/DOCS/man).
+После проверки архива скрипт извлекает в отдельный временный каталог только `libmpv-2.dll`, проверяет её хеш и читает таблицу экспортов через [DUMPBIN](https://learn.microsoft.com/en-us/cpp/build/reference/dumpbin-options). Из имён `mpv_*` формируется [файл определений](https://learn.microsoft.com/en-us/cpp/build/reference/building-an-import-library-and-export-file), из него `rust-lld -flavor link /lib /machine:x64` создаёт `mpv.lib`. Упакованная в архив GNU-библиотека `libmpv.dll.a` не используется. Во время подготовки никакие файлы из архива не исполняются.
 
 Для повторной проверки из x64 Native Tools Command Prompt выполните
 
 ```bat
-dumpbin /headers target\native\libmpv-2.dll
-dumpbin /dependents target\native\libmpv-2.dll
-dumpbin /exports target\native\libmpv-2.dll
-dumpbin /all target\native\mpv.lib
+dumpbin /headers target\native-audio\libmpv-2.dll
+dumpbin /dependents target\native-audio\libmpv-2.dll
+dumpbin /exports target\native-audio\libmpv-2.dll
+dumpbin /all target\native-audio\mpv.lib
 ```
 
-Для PE и COFF ожидается `8664 (x64)`, библиотека импорта указывает на `libmpv-2.dll`. В статической таблице зависимостей есть системные Win32 DLL, API sets, UCRT и `vulkan-1.dll`. Отдельных импортов DLL FFmpeg нет. Таблица не показывает библиотеки, загружаемые кодом позднее.
+В таблице импортов проверенной DLL нет `vulkan-1.dll`. Загрузчик nami открывает файл по абсолютному пути, сверяет SHA-256 и сохраняет ограничение поиска зависимостей через System32. Каталог `native-audio` поставляется рядом с EXE. В сборках Cargo используется `target/native-audio`.
 
-## Лицензии и пределы проверки
+## Параметры и ограничения
 
-- © 2000–2026 mpv/MPlayer/mplayer2 projects. В PE указан GPL-2.0-or-later. Это согласуется с [Copyright mpv](https://github.com/mpv-player/mpv/blob/afd386480c27e8556e9fdef503a9ca82ab754d4f/Copyright) и [рецептом сборки](https://github.com/shinchiro/mpv-winbuild-cmake/blob/75033c1e5b207aee88d0c44a5839331ba64dfb5d/packages/mpv.cmake).
-- В DLL найдена строка FFmpeg `N-129782-ga08586ab6`. [Рецепт FFmpeg](https://github.com/shinchiro/mpv-winbuild-cmake/blob/75033c1e5b207aee88d0c44a5839331ba64dfb5d/packages/ffmpeg.cmake) и строка конфигурации в [отдельном архиве FFmpeg того же выпуска](https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/ffmpeg-x86_64-git-a08586ab6.7z) (SHA-256 `88538a10a86184e29afbeae821af0939fef3bcbd4e704c018876a3c2d24a8cee`) содержат `--enable-gpl --enable-version3`, `--enable-openssl`, без `--enable-nonfree`. Для FFmpeg это [GPL версии 3](https://github.com/FFmpeg/FFmpeg/blob/a08586ab61540afbf523538f6896af8969a22483/LICENSE.md). Полная строка конфигурации непосредственно в DLL не найдена.
-- В DLL присутствует строка `OpenSSL 4.2.0-dev`. В [configure FFmpeg](https://github.com/FFmpeg/FFmpeg/blob/a08586ab61540afbf523538f6896af8969a22483/configure) для OpenSSL 3 и новее при GPL предусмотрен режим версии 3. [Лицензия OpenSSL этой ветки](https://openssl-library.org/source/license/) — Apache-2.0.
+[Рецепт сборки](https://github.com/Uyanide/mpv-winbuild-audio/tree/4360720395665820d5b5c53e228b77e48d2c0bfb) содержит список доступных форматов. Lua, JavaScript и C-плагины исключены при компиляции. В этом случае [mpv не регистрирует load-scripts](https://github.com/mpv-player/mpv/blob/v0.42.0/options/options.c), unit-тест требует ошибку PROPERTY_NOT_FOUND именно для этого свойства. Пользовательская конфигурация MPV по-прежнему отключена. Системное управление воспроизведением в nami реализовано в Rust и не требует SMTC внутри DLL.
 
-Это проверка для локального прототипа. Перед распространением по [GPLv3](../LICENSE) нужно установить состав и ревизии всех связанных компонентов, проверить их условия, сохранить тексты лицензий и уведомления, включая применимые атрибуции IJG, и обеспечить доступ к Corresponding Source с патчами и скриптами сборки. В архиве разработчика полного комплекта нет. Допуск DLL к распространению остаётся открытым.
+В архиве исходников находятся рецепт сборки и девять архивов с SHA-256 из versions.env, включая заголовки Vulkan, которые нужны для компиляции libplacebo. В составе приложения сохраняются исходные уведомления и BUILDINFO.txt. См. [условия и открытые вопросы](../THIRD_PARTY_NOTICES.md).
+
+## Проверка аудио
+
+После [подготовки тестовых файлов](fixtures.md) и сборки release запустите в корне проекта
+
+```powershell
+python -B scripts/test_pcm.py --https
+python -B scripts/test_pcm.py --seconds 2
+```
+
+Первый тест генерирует синтетические стереосигналы по 12 с, второй по 2 с. Они не используют устройства записи и вывода звука. Для каждого файла проверяется частота, число каналов и кадров. При 100% громкости и выключенном ReplayGain выход `ao=pcm` в тестовом процессе сравнивается с оригинальными отсчётами для lossless и с декодированием внешним FFmpeg для lossy. Сравнение в float32 точно представляет исходные целые сэмплы 16 и 24 бит. Для AAC эталон ограничен длительностью контейнера без дополнения последнего кадра. Тест проводился с FFmpeg 8.1. Иные реализации декодеров с потерями могут отличаться округлением.
+
+Ключ `--https` дополнительно проверяет те же файлы через nami-probe, локальный HTTPS, оригинальный поток Jellyfin и Range, с переходами на 10%, 50%, 90%. Для воспроизведения известного сбоя на коротких Opus и Vorbis выполнить `python -B scripts/test_pcm.py --https --seconds 2`. Эта проверка остаётся красной. Когда оставшиеся данные уже помещаются в буфер, [mpv с gapless может сообщить EOF до завершения вывода](https://github.com/mpv-player/mpv/blob/v0.42.0/player/audio.c). На обеих DLL после перехода на 90% пропадала позиция.
+
+Не поддерживаются, в частности, AMR-NB, AMR-WB, MPEG-4 ALS и DST. Кодек следует определять по данным потока, расширения файла недостаточно. Перекодирование на стороне Jellyfin не запрашивается. Сравнение декодированных данных не проверяет физический выход ЦАП.
