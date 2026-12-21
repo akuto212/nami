@@ -1,6 +1,6 @@
 # STATUS — журнал реализации nami
 
-**20.12.2026 · Этапы 0–5 пройдены.** Этап 6 в работе. Статуса READY нет.
+**21.12.2026 · Этапы 0–5 пройдены.** Этап 6 в работе. Статуса READY нет. Основной комплект — `target/packages/nami-audio`, [инструкция](docs/portable.md).
 
 | Этап | Статус |
 |---|---|
@@ -178,6 +178,22 @@ Jellyfin 12.4.0 через HTTPS, отдельная тестовая учётн
 - PASS `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (39 тестов, 5 с отдельным запуском), `cargo build --locked --workspace --release` с указанием `--target x86_64-pc-windows-msvc` и без. PASS `nami-probe.exe --probe`, все 12 сценариев `python -B scripts/test_transport.py --decode`, компиляция помощника loopback и `python -B scripts/test_gapless.py` без захвата.
 - PASS `python -B scripts/test_api.py`, `python -B scripts/test_jellyfin.py --temporary-server`. Проверены сохранение device ID и данных тестовой папки, перенос временной записи Windows, восстановление сессии и выход. Реальный профиль и постоянный сервер не затрагивались.
 - PASS `python -B scripts/package_windows.py --label nami-check` и `python -B scripts/test_portable.py target/packages/nami-check --startup`. Проверены запуск EXE с чистым профилем, библиотеки, уведомления и контрольные суммы. Актуальный локальный комплект с этим журналом находится в `target/packages/nami`. Изменений дизайна нет. По просьбе владельца дальнейшие работы отложены до получения макетов. Статус этапа 6 не меняется.
+
+## 21.12.2026 · Основная сборка libmpv для аудио
+
+По решению владельца `8beb891` заменяет универсальную DLL на [Uyanide v0.42.0-1](https://github.com/Uyanide/mpv-winbuild-audio/releases/tag/v0.42.0-1). Поддерживается один вариант. Предыдущие записи об API 2.7 и поставке Vulkan относятся к старым сборкам. Дизайн, настройки звука, загрузка оригиналов и отчёты Jellyfin сохранены.
+
+- PASS `scripts/prepare-mpv.ps1`, повторный запуск, SHA-256 архива и DLL, 54 экспорта, совпадение заголовков client.h и stream_cb.h с исходниками. C API 2.6. Первый запуск остановился на отсутствующей опции load-scripts. Проверено исключение движков скриптов в исходниках и рецепте. Теперь тест проверяет отсутствие этого свойства. Остальные параметры MPV сохранены.
+- PASS `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (39 обычных тестов и 5 с отдельным запуском). PASS `cargo build --locked --workspace --release` с указанием `--target x86_64-pc-windows-msvc` и без, `target/release/nami-probe.exe --probe`, `python -B scripts/test_transport.py --decode` (12 сценариев), `python -B scripts/test_recovery.py --shared` (8 сценариев).
+- PASS `python -B scripts/test_pcm.py --https` для 12-секундных сигналов с перемотками 10/50/90%, `python -B scripts/test_pcm.py --seconds 2` для декодирования. Во всех 12 случаях число кадров, каналы, частота и PCM совпали с эталоном. FLAC 16/44,1 и 24/48, 88,2, 96, 192, ALAC 24/96, WAV 16/44,1 и 24/192 сверены с исходными отсчётами. MP3, AAC, Opus и Vorbis сверены с внешним FFmpeg. [Методика](docs/native-mpv.md).
+- Разовое сравнение старой и новой DLL на одинаковых 12-секундных файлах дало идентичные PCM в 11 случаях. У Opus пиковая разность 4,92 × 10⁻⁷ полной шкалы, RMS 8,06 × 10⁻⁹. Новая DLL точно совпала с внешним FFmpeg. Результат ограничен примерами и программным декодированием.
+- **FAIL на обеих DLL** `python -B scripts/test_pcm.py --https --seconds 2`. В двухсекундных Opus и Vorbis при переходе на 90% на паузе MPV достигает EOF после заполнения буфера. Время позиции становится недоступно. Подтверждено также с WASAPI Shared. Для 12 с тест прошёл. В диагностическом эксперименте при отключении gapless ошибка исчезает. В nami gapless сохранён.
+- WavPack, TTA и WMA v2 прошли отдельную проверку HTTPS и перемоток. Владелец согласовал сокращённый набор дополнительных форматов. AMR-NB и AMR-WB ранее проходили, в новой версии не декодируются. Декодеров MPEG-4 ALS и DST в списке новой DLL нет. Серверное перекодирование не используется.
+- PASS `python -B scripts/test_device.py --shared --stress` и `--exclusive --stress` на одном системном устройстве. Для обеих DLL совпали наблюдаемые параметры. В Shared 48 кГц float, в Exclusive 44,1 кГц s16 и 48/88,2/96/192 кГц s32. Необычные 12 345 Гц преобразованы в 48 и 384 кГц соответственно. По 500 команд и 100 переходов на новой DLL, медианы дескрипторов после прогрева стабильны, Shared 261 и Exclusive 269. Восстановление на паузе, repeat, prefetch и смена источников проверены.
+- PASS `python -B scripts/test_gapless.py --loopback`. Только процесс тестового плеера, синтетический FLAC, WASAPI Shared 48 кГц, без микрофона. На L/R сдвиг 0 кадров, минимальная корреляция 1,000000 после округления, наибольшая относительная RMS-ошибка за 2 мс 0,021637 / 0,044566. Физический ЦАП, gapless Exclusive и bit-perfect независимо не подтверждены.
+- PASS `python -B scripts/test_api.py`, `python -B scripts/test_jellyfin.py --temporary-server`, вариант `--ui --scale 1 --portable target/packages/audio-check`. На временном Jellyfin 12.4 прошли тесты медиатеки, воспроизведения, SMTC, перезапуска, кэша без сети, переподключения и выхода. Штатное закрытие во время TLS заняло 55,8 мс. Обращений к постоянному серверу не было.
+- PASS `python -B scripts/package_windows.py --label audio-final-check` и `python -B scripts/test_portable.py target/packages/audio-final-check --startup`. DLL 117,56 → 14,98 МиБ, приложение 158,78 → 54,71 МиБ, ZIP 64,42 → 22,75 МиБ. Проверены целостность, отказ при повреждении, отсутствие импорта Vulkan, запуск в пути с кириллицей, материалы 352 пакетов Cargo и лицензии компонентов DLL. Итоговая метка с этим журналом — `nami-audio`.
+- Открытые проверки этапа 6 остаются в силе. Длительные измерения и чистая VM отложены. Прежние замеры RAM и CPU не переносились на новую сборку. Следующий шаг по плану — возобновление отложенных проверок после решения владельца.
 
 ## Шаблон записи этапа
 - Дата, commit, этап:
