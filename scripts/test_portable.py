@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import posixpath
 import shutil
 import subprocess
 import tempfile
@@ -33,30 +34,58 @@ def extract_checked(package, dest):
     app = dest/NAME
     paths = {p.relative_to(app).as_posix() for p in app.rglob("*") if p.is_file()}
     checksums(app/"SHA256SUMS", paths-{"SHA256SUMS"})
-    root = {APP, "LICENSE", "THIRD_PARTY_NOTICES.md", "README.md", "SHA256SUMS",
+    root = {APP, "LICENSES.txt", "README.md", "SHA256SUMS",
             "native-audio/libmpv-2.dll", *CRT}
-    if {p for p in paths if not p.startswith("licenses/")} != root:
+    if paths != root:
         raise ValueError("Unexpected runtime files")
     verified(app/APP, digest(PROFILE/APP))
     for dll, sha in CRT.items():
         verified(app/dll, sha)
     verified(app/"native-audio/libmpv-2.dll", MPV)
-    for component in ("mpv", "ffmpeg", "libass", "libplacebo", "fribidi", "harfbuzz",
-                      "freetype", "zlib", "mingw-w64-runtime", "gcc-runtime"):
-        if not any((app/"licenses/libmpv/licenses"/component).iterdir()):
-            raise ValueError("Missing native notices for " + component)
     return app
 
 
+def read_notices(app):
+    data = (app/"LICENSES.txt").read_bytes()
+    data.decode("utf-8")
+    notices = {}
+    seen = set()
+    for section in data.split(b"\n\n" + b"=" * 78 + b"\n")[1:]:
+        paths, body = section.split(b"\n\n", 1)
+        if not paths or not body.strip() or body in seen:
+            raise ValueError("Empty or duplicate notice")
+        seen.add(body)
+        for path in paths.decode().splitlines():
+            if not path or path in notices:
+                raise ValueError("Invalid notice reference")
+            notices[path] = body
+    if MPV.encode() not in notices["licenses/libmpv/BUILDINFO.txt"]:
+        raise ValueError("Missing MPV build information")
+    for component in ("mpv", "ffmpeg", "libass", "libplacebo", "fribidi", "harfbuzz",
+                      "freetype", "zlib", "mingw-w64-runtime", "gcc-runtime"):
+        if not any(p.startswith(f"licenses/libmpv/licenses/{component}/") for p in notices):
+            raise ValueError("Missing native notices for " + component)
+    print("PASS", len(notices), "notice references,", len(seen), "distinct texts")
+    return notices
+
+
 def test_sources(package, app):
-    crates = json.loads((app/"licenses/rust.json").read_text(encoding="utf-8"))
+    notices = read_notices(app)
+    crates = json.loads(notices["licenses/rust.json"])
     with zipfile.ZipFile(package/(PACK+"-sources.zip")) as src:
         files = set(src.namelist())
         if len(files) != len(src.namelist()) or src.testzip():
             raise ValueError("Invalid source archive")
+        for notice, source in {"LICENSE": "LICENSE", "THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+                               "licenses/Inter-OFL.txt": "assets/Inter-OFL.txt",
+                               "licenses/Lucide-LICENSE.txt": "assets/lucide/LICENSE",
+                               "licenses/portable-inputs.json": "scripts/portable-inputs.json"}.items():
+            if notices[notice] != src.read("project/"+source):
+                raise ValueError("Notice content mismatch for " + notice)
         for entry in crates:
-            if not all((app/"licenses"/path).is_file() for path in entry["notices"]):
-                raise ValueError("Missing license")
+            if not entry["notices"] or not all(posixpath.normpath("licenses/"+path) in notices
+                                               for path in entry["notices"]):
+                raise ValueError("Missing license for " + entry["name"])
         expected = {f'registry/{e["name"]}-{e["version"]}.crate' for e in crates}
         if expected != {p for p in files if p.startswith("registry/")}:
             raise ValueError("Registry sources mismatch")

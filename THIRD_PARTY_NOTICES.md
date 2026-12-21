@@ -22,7 +22,7 @@ Windows x64 MSVC. Для кода [nami](crates/desktop/Cargo.toml) и [nami-cor
 
 В nami используется [Uyanide/mpv-winbuild-audio v0.42.0-1](https://github.com/Uyanide/mpv-winbuild-audio/releases/tag/v0.42.0-1), Windows x86_64. Условия для DLL по данным автора — LGPL-2.1-or-later. Рецепт сборки опубликован под MIT. Версии, происхождение и контрольные суммы записаны в [описании сборки](docs/native-mpv.md) и [манифесте](scripts/portable-inputs.json).
 
-В каталоге `licenses/libmpv` поставляются BUILDINFO.txt с параметрами компиляции и оригинальные уведомления mpv 0.42.0, FFmpeg 9.1, libass, libplacebo, FreeType, FriBidi, HarfBuzz, zlib, GCC и MinGW-w64. Клиент использует WASAPI. Видеовывод, скрипты, плагины и Vulkan в libmpv выключены.
+В разделах `licenses/libmpv/` файла `LICENSES.txt` приведены BUILDINFO.txt с параметрами компиляции и оригинальные уведомления mpv 0.42.0, FFmpeg 9.1, libass, libplacebo, FreeType, FriBidi, HarfBuzz, zlib, GCC и MinGW-w64. Клиент использует WASAPI. Видеовывод, скрипты, плагины и Vulkan в libmpv выключены.
 
 ## Проверка состава
 
@@ -120,7 +120,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Этап 6. Локальный комплект Windows x64
 
-- `licenses/rust.json` содержит версии, репозитории, выражения лицензий, ссылки на тексты и SHA-256 для 352 пакетов активного дерева Cargo с зависимостями сборки. Файлы `.crate` в каталоге `registry` архива исходников сверены с Cargo.lock. Некоторые пакеты участвуют только в компиляции. Скачать дополнительные тексты и исходники можно по [закреплённым адресам](scripts/portable-inputs.json). Копия манифеста включена в `licenses`.
+В архиве приложения все пути с префиксом `licenses/` обозначают разделы `LICENSES.txt`. У одинаковых текстов перечислены все исходные имена. В манифесте Rust пути даны относительно `licenses/`, а `../LICENSE` указывает на GPL в начале файла.
+
+- `licenses/rust.json` содержит версии, репозитории, выражения лицензий, ссылки на тексты и SHA-256 для 352 пакетов активного дерева Cargo с зависимостями сборки. Файлы `.crate` в каталоге `registry` архива исходников сверены с Cargo.lock. Некоторые пакеты участвуют только в компиляции. Скачать дополнительные тексты и исходники можно по [закреплённым адресам](scripts/portable-inputs.json). Копия манифеста включена в раздел `licenses/portable-inputs.json`.
 - Microsoft Visual C++ 2022 CRT 14.44.35112 x64, `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`. Файлы Microsoft из `VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CRT` скопированы без изменений. Хеши закреплены в [упаковщике](scripts/package_windows.py). Условия поставки нужно проверить по лицензии установленного инструментария и [списку Microsoft](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution).
 - В `upstream` входят рецепт mpv-winbuild-audio, девять архивов из его versions.env и исходники Skia. В `fonts` сохранён исходный архив Inter. Библиотеки Skia сверяются с бинарным архивом rust-skia. Лицензия Skia находится в `licenses/upstream`. Заголовки Vulkan нужны при компиляции libplacebo. Бинарная библиотека Vulkan в комплект не входит.
 

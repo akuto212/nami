@@ -208,13 +208,43 @@ def install_native(native, terms):
         raise ValueError("Unexpected libmpv manifest")
 
 
+def write_notices(root, target):
+    # Compare original bytes, including attribution, whitespace and line endings.
+    sections = {}
+    separator = b"\n\n" + b"=" * 78 + b"\n"
+    paths = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+    for path in sorted(paths, key=lambda p: p.endswith(".json")):
+        body = (root/path).read_bytes()
+        if not body.decode("utf-8").strip() or b"\0" in body or separator in body:
+            raise ValueError("Invalid notice text in " + path)
+        sections.setdefault(body, []).append(path)
+    title = (
+        "nami  |  Лицензии и уведомления\n\n"
+        "nami распространяется по GNU GPL версии 3 (GPL-3.0-only).\n"
+        "Используются libmpv (LGPL-2.1-or-later) и привязки libmpv2 и libmpv2-sys (LGPL-2.1-only).\n\n"
+        "Сначала приведены LICENSE и THIRD_PARTY_NOTICES.md, затем тексты зависимостей.\n"
+        "Имена над каждым текстом показывают, к каким файлам он относится.\n"
+        "Для поиска используйте название компонента. В конце приведены манифесты\n"
+        "licenses/portable-inputs.json и licenses/rust.json с версиями и источниками."
+    )
+    with target.open("xb") as out:
+        out.write(title.encode("utf-8"))
+        for body, names in sections.items():
+            out.write(separator)
+            out.write("\n".join(names).encode("utf-8") + b"\n\n")
+            out.write(body)
+
+
 def assemble(dest):
     folder = dest / NAME
+    folder.mkdir(parents=True)
     native = folder / "native-audio"
-    terms = folder / "licenses"
+    # Keep the original paths in the temporary workspace, outside the shipped tree.
+    notices = dest.parent / "notices"
+    terms = notices / "licenses"
     terms.mkdir(parents=True)
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
-        shutil.copyfile(ROOT / name, folder / name)
+        shutil.copyfile(ROOT / name, notices / name)
     shutil.copyfile(ROOT/"docs/portable.md", folder/"README.md")
     shutil.copyfile(ROOT/"assets/Inter-OFL.txt", terms/"Inter-OFL.txt")
     shutil.copyfile(ROOT/"assets/lucide/LICENSE", terms/"Lucide-LICENSE.txt")
@@ -228,6 +258,7 @@ def assemble(dest):
         add_project(archive)
         add_upstream(archive, terms)
         add_rust(archive, terms)
+    write_notices(notices, folder/"LICENSES.txt")
     files = sorted(p for p in folder.rglob("*") if p.is_file())
     (folder/"SHA256SUMS").write_text("".join(
         f"{digest(p)}  {p.relative_to(folder).as_posix()}\n" for p in files), encoding="utf-8")

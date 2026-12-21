@@ -1,6 +1,6 @@
 # STATUS — журнал реализации nami
 
-**21.12.2026 · Этапы 0–5 пройдены.** Этап 6 в работе. Статуса READY нет. Основной комплект — `target/packages/nami-audio`, [инструкция](docs/portable.md).
+**21.12.2026 · Этапы 0–5 пройдены.** Этап 6 в работе. Статуса READY нет. Основной комплект — `target/packages/nami-licenses`, [инструкция](docs/portable.md).
 
 | Этап | Статус |
 |---|---|
@@ -194,6 +194,15 @@ Jellyfin 12.4.0 через HTTPS, отдельная тестовая учётн
 - PASS `python -B scripts/test_api.py`, `python -B scripts/test_jellyfin.py --temporary-server`, вариант `--ui --scale 1 --portable target/packages/audio-check`. На временном Jellyfin 12.4 прошли тесты медиатеки, воспроизведения, SMTC, перезапуска, кэша без сети, переподключения и выхода. Штатное закрытие во время TLS заняло 55,8 мс. Обращений к постоянному серверу не было.
 - PASS `python -B scripts/package_windows.py --label audio-final-check` и `python -B scripts/test_portable.py target/packages/audio-final-check --startup`. DLL 117,56 → 14,98 МиБ, приложение 158,78 → 54,71 МиБ, ZIP 64,42 → 22,75 МиБ. Проверены целостность, отказ при повреждении, отсутствие импорта Vulkan, запуск в пути с кириллицей, материалы 352 пакетов Cargo и лицензии компонентов DLL. Итоговая метка с этим журналом — `nami-audio`.
 - Открытые проверки этапа 6 остаются в силе. Длительные измерения и чистая VM отложены. Прежние замеры RAM и CPU не переносились на новую сборку. Следующий шаг по плану — возобновление отложенных проверок после решения владельца.
+
+## 21.12.2026 · Этап 6 · Единый файл лицензий в ZIP для Windows
+
+По решению владельца упаковщик собирает GPL nami, уведомления, сведения о сборке libmpv и манифесты в `LICENSES.txt` рядом с EXE. Для каждого побайтно одинакового текста перечислены все исходные имена. В репозитории и архиве исходников сохранены отдельные `LICENSE` и `THIRD_PARTY_NOTICES.md`.
+
+- PASS `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (39 прошли, 5 игнорируемых), `cargo build --locked --workspace --release --target x86_64-pc-windows-msvc`.
+- PASS `python -B scripts/package_windows.py --label notices-check` и `python -B scripts/test_portable.py target/packages/notices-check --startup`. Проверены контрольные суммы, состав ZIP, 352 пакета Cargo, уведомления нативных компонентов, запуск с чистым профилем, загрузка MPV и отказ при повреждении DLL. Временные копии с испорченным текстом Inter и потерей ссылок zlib и serde отклонены.
+- Из единого файла восстановлены 616 записей с 256 уникальными текстами. При сравнении с `nami-audio` изменилось только описание путей в `THIRD_PARTY_NOTICES.md`. EXE и четыре DLL совпали побайтно. В архиве программы 8 файлов вместо 623, размер снизился с 22,75 до 21,58 МиБ. Итоговая метка с этим журналом — `nami-licenses`.
+- До публикации остаются [проверки распространения](THIRD_PARTY_NOTICES.md), включая полноту исходников и права на поставку CRT. Отложенные длительные замеры и проверка на чистой Windows остаются открытыми.
 
 ## Шаблон записи этапа
 - Дата, commit, этап:
