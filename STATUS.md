@@ -219,6 +219,13 @@ Jellyfin 12.4.0 через HTTPS, отдельная тестовая учётн
 - PASS `python -B scripts/build_portable.py`, `python -B scripts/package_windows.py --label software-main-check`, `python -B scripts/test_portable.py target/packages/software-main-check --startup`. Временный профиль, успешный запуск и загрузка libmpv. Дополнительный запуск с `SLINT_DEBUG_PERFORMANCE=refresh_lazy,console` подтвердил `skia backend software` и поверхность 24 bpp. Разовая оценка рабочего набора на экране входа при 100% через 2,5 с — 33,68 МиБ.
 - Итоговая метка с обновлённым журналом — `nami-software`. Исходники сохраняются в локальной ветке `main`, удалённый репозиторий не настроен. Архивы в `target/` не отслеживаются Git. Проверки этапа 6 перед выпуском остаются открытыми.
 
+## 22.12.2026 · Этап 6 · ZIP для Windows в GitHub Actions
+
+- Подготовлена ветка `master` с адресом GitHub noreply в истории. Локальные данные, рабочие каталоги сборки и файлы профиля в Git не включены.
+- [Windows x64](.github/workflows/windows.yml) собирает переносимую версию Skia Software и архив исходников. Артефакты доступны на `master` только после успешных проверок. См. [порядок проверки](docs/release-checks.md).
+- Локально PASS `actionlint .github/workflows/windows.yml`, `python -B scripts/package_windows.py --label ci` и `python -B scripts/test_portable.py target/packages/ci`. Проверены контрольные суммы, состав пакета, исходники 352 пакетов Cargo, лицензии и загрузка libmpv. Результат каждого удалённого запуска отражается в GitHub Actions.
+- Это тестовая сборка. Проверки перед READY, включая длительные замеры и чистую Windows, остаются открытыми.
+
 ## Шаблон записи этапа
 - Дата, commit, этап:
 - Реализовано:
