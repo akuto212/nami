@@ -1,0 +1,494 @@
+{
+  "windows_zip_sha256": {
+    "g": "ed536fb1c7083ab85a87283b462d4a1ad8d3d6ef567dfd7f3fe6be4dea8a36d2",
+    "s": "935e3fe4ebc8f1ac7f3ba8aa5c05c19f9181356ca6637954aab9606287e51043"
+  },
+  "package_signin_mib": {
+    "s1": {
+      "ws": 32.18,
+      "pws": 7.69,
+      "commit": 9.09
+    },
+    "g1": {
+      "ws": 142.99,
+      "pws": 91.39,
+      "commit": 225.91
+    },
+    "g2": {
+      "ws": 143.14,
+      "pws": 91.54,
+      "commit": 224.95
+    },
+    "s2": {
+      "ws": 31.33,
+      "pws": 7.78,
+      "commit": 9.23
+    },
+    "s3": {
+      "ws": 31.25,
+      "pws": 7.7,
+      "commit": 9.14
+    },
+    "g3": {
+      "ws": 143.11,
+      "pws": 91.51,
+      "commit": 224.49
+    }
+  },
+  "runs": {
+    "s1": {
+      "idle": {
+        "cpu": 0.0,
+        "ws": 44.152,
+        "pws": 10.77,
+        "commit": 15.742,
+        "t95": 0,
+        "fps": 0.0
+      },
+      "flac": {
+        "cpu": 0.032,
+        "ws": 60.043,
+        "pws": 16.734,
+        "commit": 22.273,
+        "t95": 0.41,
+        "fps": 9.998
+      },
+      "scroll": {
+        "cpu": 2.162,
+        "ws": 64.447,
+        "pws": 20.428,
+        "commit": 26.035,
+        "t95": 3.161,
+        "fps": 122.959,
+        "input_events": 337,
+        "offset": 152,
+        "distinct_render_calls": 337,
+        "input_to_end_ms_p50": 8.102,
+        "input_to_end_ms_p95": 9.014,
+        "interval_ms_p50": 16.25,
+        "interval_ms_p95": 17.486,
+        "interval_ms_p99": 18.221,
+        "interval_ms_max": 18.69,
+        "over_33_ms": 0
+      },
+      "panels": {
+        "cpu": 1.836,
+        "ws": 65.031,
+        "pws": 21.008,
+        "commit": 26.652,
+        "t95": 2.036,
+        "fps": 111.422,
+        "active_interval_p95": 6.238
+      }
+    },
+    "g1": {
+      "idle": {
+        "cpu": 0.0,
+        "ws": 160.664,
+        "pws": 99.484,
+        "commit": 236.477,
+        "t95": 0,
+        "fps": 0.0
+      },
+      "flac": {
+        "cpu": 0.097,
+        "ws": 175.523,
+        "pws": 105.332,
+        "commit": 242.727,
+        "t95": 1.124,
+        "fps": 9.999
+      },
+      "scroll": {
+        "cpu": 3.383,
+        "ws": 186.344,
+        "pws": 115.387,
+        "commit": 252.629,
+        "t95": 4.178,
+        "fps": 126.518,
+        "input_events": 340,
+        "offset": 152,
+        "distinct_render_calls": 340,
+        "input_to_end_ms_p50": 8.728,
+        "input_to_end_ms_p95": 10.038,
+        "interval_ms_p50": 16.159,
+        "interval_ms_p95": 17.718,
+        "interval_ms_p99": 19.558,
+        "interval_ms_max": 20.506,
+        "over_33_ms": 0
+      },
+      "panels": {
+        "cpu": 1.284,
+        "ws": 186.664,
+        "pws": 115.672,
+        "commit": 252.742,
+        "t95": 1.304,
+        "fps": 111.998,
+        "active_interval_p95": 6.183
+      }
+    },
+    "g2": {
+      "idle": {
+        "cpu": 0.0,
+        "ws": 158.582,
+        "pws": 97.438,
+        "commit": 234.453,
+        "t95": 0,
+        "fps": 0.0
+      },
+      "flac": {
+        "cpu": 0.063,
+        "ws": 175.633,
+        "pws": 105.477,
+        "commit": 242.223,
+        "t95": 1.089,
+        "fps": 9.999
+      },
+      "scroll": {
+        "cpu": 3.155,
+        "ws": 186.506,
+        "pws": 115.562,
+        "commit": 252.488,
+        "t95": 4.424,
+        "fps": 123.567,
+        "input_events": 339,
+        "offset": 152,
+        "distinct_render_calls": 339,
+        "input_to_end_ms_p50": 8.936,
+        "input_to_end_ms_p95": 10.504,
+        "interval_ms_p50": 16.187,
+        "interval_ms_p95": 17.748,
+        "interval_ms_p99": 18.915,
+        "interval_ms_max": 20.597,
+        "over_33_ms": 0
+      },
+      "panels": {
+        "cpu": 0.789,
+        "ws": 187.328,
+        "pws": 116.371,
+        "commit": 253.453,
+        "t95": 1.062,
+        "fps": 112.8,
+        "active_interval_p95": 6.057
+      }
+    },
+    "s2": {
+      "idle": {
+        "cpu": 0.0,
+        "ws": 44.238,
+        "pws": 10.746,
+        "commit": 15.812,
+        "t95": 0,
+        "fps": 0.0
+      },
+      "flac": {
+        "cpu": 0.063,
+        "ws": 60.281,
+        "pws": 16.969,
+        "commit": 22.449,
+        "t95": 0.327,
+        "fps": 9.999
+      },
+      "scroll": {
+        "cpu": 2.171,
+        "ws": 64.871,
+        "pws": 20.852,
+        "commit": 26.27,
+        "t95": 3.006,
+        "fps": 123.395,
+        "input_events": 338,
+        "offset": 152,
+        "distinct_render_calls": 338,
+        "input_to_end_ms_p50": 7.952,
+        "input_to_end_ms_p95": 8.748,
+        "interval_ms_p50": 16.218,
+        "interval_ms_p95": 17.518,
+        "interval_ms_p99": 18.16,
+        "interval_ms_max": 18.364,
+        "over_33_ms": 0
+      },
+      "panels": {
+        "cpu": 1.579,
+        "ws": 65.234,
+        "pws": 21.211,
+        "commit": 26.738,
+        "t95": 2.385,
+        "fps": 109.764,
+        "active_interval_p95": 6.425
+      }
+    },
+    "s3": {
+      "idle": {
+        "cpu": 0.0,
+        "ws": 44.402,
+        "pws": 10.898,
+        "commit": 15.973,
+        "t95": 0,
+        "fps": 0.0
+      },
+      "flac": {
+        "cpu": 0.063,
+        "ws": 59.936,
+        "pws": 16.615,
+        "commit": 21.898,
+        "t95": 0.309,
+        "fps": 9.999
+      },
+      "scroll": {
+        "cpu": 2.387,
+        "ws": 64.66,
+        "pws": 20.633,
+        "commit": 26.258,
+        "t95": 3.003,
+        "fps": 123.256,
+        "input_events": 338,
+        "offset": 152,
+        "distinct_render_calls": 338,
+        "input_to_end_ms_p50": 7.963,
+        "input_to_end_ms_p95": 8.644,
+        "interval_ms_p50": 16.222,
+        "interval_ms_p95": 17.409,
+        "interval_ms_p99": 17.981,
+        "interval_ms_max": 18.353,
+        "over_33_ms": 0
+      },
+      "panels": {
+        "cpu": 1.872,
+        "ws": 64.996,
+        "pws": 20.965,
+        "commit": 26.672,
+        "t95": 2.59,
+        "fps": 110.071,
+        "active_interval_p95": 6.562
+      }
+    },
+    "g3": {
+      "idle": {
+        "cpu": 0.0,
+        "ws": 167.391,
+        "pws": 106.215,
+        "commit": 243.637,
+        "t95": 0,
+        "fps": 0.0
+      },
+      "flac": {
+        "cpu": 0.095,
+        "ws": 182.348,
+        "pws": 112.16,
+        "commit": 250.051,
+        "t95": 1.076,
+        "fps": 10.0
+      },
+      "scroll": {
+        "cpu": 3.178,
+        "ws": 188.699,
+        "pws": 117.746,
+        "commit": 254.953,
+        "t95": 4.145,
+        "fps": 123.57,
+        "input_events": 339,
+        "offset": 152,
+        "distinct_render_calls": 339,
+        "input_to_end_ms_p50": 8.555,
+        "input_to_end_ms_p95": 10.109,
+        "interval_ms_p50": 16.147,
+        "interval_ms_p95": 17.68,
+        "interval_ms_p99": 18.619,
+        "interval_ms_max": 19.67,
+        "over_33_ms": 0
+      },
+      "panels": {
+        "cpu": 0.827,
+        "ws": 189.195,
+        "pws": 118.238,
+        "commit": 255.387,
+        "t95": 1.087,
+        "fps": 112.893,
+        "active_interval_p95": 6.005
+      }
+    },
+    "gdpi": {
+      "idle": {
+        "cpu": 0.0,
+        "ws": 167.523,
+        "pws": 106.336,
+        "commit": 243.152,
+        "t95": 0,
+        "fps": 0.0
+      },
+      "flac": {
+        "cpu": 0.032,
+        "ws": 182.605,
+        "pws": 112.41,
+        "commit": 249.879,
+        "t95": 0.983,
+        "fps": 9.999
+      },
+      "scroll": {
+        "cpu": 3.156,
+        "ws": 221.465,
+        "pws": 150.492,
+        "commit": 287.684,
+        "t95": 3.673,
+        "fps": 123.62,
+        "input_events": 339,
+        "offset": 152,
+        "distinct_render_calls": 339,
+        "input_to_end_ms_p50": 8.676,
+        "input_to_end_ms_p95": 9.364,
+        "interval_ms_p50": 16.174,
+        "interval_ms_p95": 17.27,
+        "interval_ms_p99": 18.133,
+        "interval_ms_max": 18.727,
+        "over_33_ms": 0
+      },
+      "panels": {
+        "cpu": 0.698,
+        "ws": 232.547,
+        "pws": 152.891,
+        "commit": 290.285,
+        "t95": 1.146,
+        "fps": 107.349,
+        "active_interval_p95": 6.075
+      }
+    },
+    "sdpi": {
+      "idle": {
+        "cpu": 0.0,
+        "ws": 47.789,
+        "pws": 14.309,
+        "commit": 19.414,
+        "t95": 0,
+        "fps": 0.0
+      },
+      "flac": {
+        "cpu": 0.032,
+        "ws": 63.707,
+        "pws": 20.387,
+        "commit": 25.941,
+        "t95": 0.282,
+        "fps": 10.0
+      },
+      "scroll": {
+        "cpu": 2.734,
+        "ws": 69.348,
+        "pws": 25.32,
+        "commit": 30.703,
+        "t95": 4.244,
+        "fps": 123.365,
+        "input_events": 338,
+        "offset": 152,
+        "distinct_render_calls": 338,
+        "input_to_end_ms_p50": 8.703,
+        "input_to_end_ms_p95": 9.994,
+        "interval_ms_p50": 16.285,
+        "interval_ms_p95": 17.602,
+        "interval_ms_p99": 18.079,
+        "interval_ms_max": 18.381,
+        "over_33_ms": 0
+      },
+      "panels": {
+        "cpu": 3.011,
+        "ws": 69.512,
+        "pws": 25.48,
+        "commit": 30.883,
+        "t95": 4.702,
+        "fps": 111.618,
+        "active_interval_p95": 6.288
+      }
+    }
+  },
+  "quality": {
+    "shot": {
+      "light": {
+        "same": 99.5027,
+        "above_8": 0.0666,
+        "above_32": 0.0081,
+        "mean": 0.0139,
+        "max": 48,
+        "alpha": [
+          255,
+          255
+        ]
+      },
+      "panels": {
+        "same": 99.461,
+        "above_8": 0.0199,
+        "above_32": 0.0007,
+        "mean": 0.0068,
+        "max": 36,
+        "alpha": [
+          255,
+          255
+        ]
+      },
+      "tracks": {
+        "same": 98.3043,
+        "above_8": 0.026,
+        "above_32": 0.0013,
+        "mean": 0.0133,
+        "max": 43,
+        "alpha": [
+          255,
+          255
+        ]
+      },
+      "wave": {
+        "same": 99.809,
+        "above_8": 0.0199,
+        "above_32": 0.0007,
+        "mean": 0.0042,
+        "max": 36,
+        "alpha": [
+          255,
+          255
+        ]
+      }
+    },
+    "dpi": {
+      "light": {
+        "same": 99.653,
+        "above_8": 0.0597,
+        "above_32": 0.0018,
+        "mean": 0.0106,
+        "max": 40,
+        "alpha": [
+          255,
+          255
+        ]
+      },
+      "panels": {
+        "same": 99.6196,
+        "above_8": 0.0186,
+        "above_32": 0.0045,
+        "mean": 0.0061,
+        "max": 52,
+        "alpha": [
+          255,
+          255
+        ]
+      },
+      "tracks": {
+        "same": 98.9203,
+        "above_8": 0.0237,
+        "above_32": 0.0027,
+        "mean": 0.01,
+        "max": 57,
+        "alpha": [
+          255,
+          255
+        ]
+      },
+      "wave": {
+        "same": 99.8547,
+        "above_8": 0.0186,
+        "above_32": 0.0045,
+        "mean": 0.0044,
+        "max": 52,
+        "alpha": [
+          255,
+          255
+        ]
+      }
+    }
+  }
+}
