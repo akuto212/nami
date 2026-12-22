@@ -2,7 +2,7 @@
 
 ## Подготовка
 
-Нужны x64 PowerShell 5.1 или 7, Rust 1.94.0 для `x86_64-pc-windows-msvc`, Visual Studio Build Tools с MSVC x64 и Windows SDK, системные `curl.exe` и `tar.exe` с поддержкой 7z. Проверено с MSVC 14.44.35207, LLVM 21.1.8 из Rust и bsdtar 3.8.9.
+Нужны x64 PowerShell 5.1 или 7, Rust 1.94.0 для `x86_64-pc-windows-msvc`, Visual Studio Build Tools с MSVC x64 и Windows SDK, системный `curl.exe`. Для распаковки libmpv используется `%ProgramFiles%\7-Zip\7z.exe`, при его отсутствии — системный `tar.exe` с поддержкой 7z и LZMA. На Windows Server 2022 установите 7-Zip. Проверено с MSVC 14.44.35207, LLVM 21.1.8 из Rust и bsdtar 3.8.9.
 
 Запустите из корня репозитория в PowerShell со стандартным каталогом Cargo `target`.
 

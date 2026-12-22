@@ -201,9 +201,15 @@ def install_native(native, terms):
     # Keep upstream notices and the complete dependency/feature manifest with the DLL.
     archive = verified(ROOT/"target/mpv"/(AUDIO+".7z"), AUDIO_SHA)
     dest = terms/"libmpv"
-    dest.mkdir()
-    subprocess.run(["tar.exe", "-xf", archive, "--strip-components", "1",
-                    AUDIO+"/BUILDINFO.txt", AUDIO+"/licenses"], cwd=dest, check=True)
+    seven_zip = Path(os.environ["ProgramFiles"])/"7-Zip/7z.exe"
+    if seven_zip.is_file():
+        subprocess.run([seven_zip, "x", "-y", "-bso0", archive,
+                        AUDIO+r"\BUILDINFO.txt", AUDIO+r"\licenses\*"], cwd=terms, check=True)
+        (terms/AUDIO).rename(dest)
+    else:
+        dest.mkdir()
+        subprocess.run(["tar.exe", "-xf", archive, "--strip-components", "1",
+                        AUDIO+"/BUILDINFO.txt", AUDIO+"/licenses"], cwd=dest, check=True)
     if MPV not in (dest/"BUILDINFO.txt").read_text(encoding="utf-8"):
         raise ValueError("Unexpected libmpv manifest")
 

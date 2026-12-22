@@ -226,6 +226,8 @@ Jellyfin 12.4.0 через HTTPS, отдельная тестовая учётн
 - Локально PASS `actionlint .github/workflows/windows.yml`, `python -B scripts/package_windows.py --label ci` и `python -B scripts/test_portable.py target/packages/ci`. Проверены контрольные суммы, состав пакета, исходники 352 пакетов Cargo, лицензии и загрузка libmpv. Результат каждого удалённого запуска отражается в GitHub Actions.
 - Это тестовая сборка. Проверки перед READY, включая длительные замеры и чистую Windows, остаются открытыми.
 
+- [Первый запуск CI](https://github.com/akuto212/nami/actions/runs/51124867082) остановился при распаковке libmpv из-за отсутствия LZMA в системном tar на Windows Server 2022. Добавлена распаковка DLL и уведомлений через установленный 7-Zip. Локально PASS подготовка MPV и Inter, упаковка и проверка `ci-7zip`. SHA-256 ZIP приложения совпал с вариантом bsdtar.
+
 ## Шаблон записи этапа
 - Дата, commit, этап:
 - Реализовано:

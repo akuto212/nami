@@ -54,14 +54,19 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Download failed. Supply the pinned $asset via -Archive." }
     }
     Assert-PinnedFile $inputFile $archiveHash
-    # Windows tar can lose non-ASCII characters in command-line paths.
+    # Server 2022 ships a tar without LZMA. Use the installed 7-Zip when available.
+    $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
     Push-Location -LiteralPath $stage
     try {
-        & "$env:SystemRoot\System32\tar.exe" -xf $asset --strip-components 1 -- libmpv-audio-x86_64-v0.42.0-1/libmpv-2.dll
+        if (Test-Path -LiteralPath $sevenZip -PathType Leaf) {
+            & $sevenZip e -y -bso0 $asset 'libmpv-audio-x86_64-v0.42.0-1\libmpv-2.dll'
+        } else {
+            & "$env:SystemRoot\System32\tar.exe" -xf $asset --strip-components 1 -- libmpv-audio-x86_64-v0.42.0-1/libmpv-2.dll
+        }
     } finally {
         Pop-Location
     }
-    if ($LASTEXITCODE -ne 0) { throw 'The Windows tar tool must support 7z archives.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot extract libmpv. Install 7-Zip or use tar with LZMA support.' }
     Assert-PinnedFile $dll $dllHash
 
     # Generate a deterministic MSVC import library from the actual mpv exports.
