@@ -1,6 +1,6 @@
 # STATUS — журнал реализации nami
 
-**22.12.2026 · Этапы 0–5 пройдены.** Этап 6 в работе. Статуса READY нет. Основной комплект — `target/packages/nami-licenses`, [инструкция](docs/portable.md). Отдельная экспериментальная сборка — `target/packages/nami-skia-software`, [сравнение](docs/performance.md).
+**22.12.2026 · Этапы 0–5 пройдены.** Этап 6 в работе. Статуса READY нет. Основной комплект Skia Software — `target/packages/nami-software`, [инструкция](docs/portable.md), [сравнение с GPU](docs/performance.md).
 
 | Этап | Статус |
 |---|---|
@@ -211,6 +211,13 @@ Jellyfin 12.4.0 через HTTPS, отдельная тестовая учётн
 - PASS на локальном стенде `python -B target/skia-ab/run.py gshot sshot`, затем `python -B target/skia-ab/run.py s1 g1 g2 s2 s3 g3 gdpi sdpi` и `python -B target/skia-ab/packages.py`. Для повтора нужны новые имена каталогов прогонов. Короткие тесты выполнялись с временными профилями и синтетическими FLAC. Сравнение кадров и отчёт подготовлены через `quality.py`, `scroll.py`, `summary.py`, `report.py` из того же локального каталога. Измерительный код в поставку не включён.
 - При FLAC рабочий набор GPU / Software составил 175,63 / 60,04 МиБ. Плавность прокрутки сопоставима. Анимация панели повысила нагрузку Software на процессор, особенно в пробе при 150%. [Методика, результаты и ограничения](docs/performance.md).
 - Выбор основного рендерера остаётся за владельцем. Проверки физического вывода кадров, длительные замеры и чистая VM остаются открытыми.
+
+## 22.12.2026 · Этап 6 · Skia Software в основной сборке
+
+- По решению владельца основной рендерер — `skia-software`. Приложение, тесты окна, UI и измерения теперь создают окно через общую функцию `create_window()`. Профиль и аудиотракт сохранены.
+- PASS `cargo fmt -p nami -- --check`, `cargo clippy -p nami --locked --all-targets --no-deps -- -D warnings`, `cargo test -p nami --locked --lib gui::` (4 прошли, 3 запускаются отдельно). Стенд Jellyfin и длинные измерения в этом изменении не запускались.
+- PASS `python -B scripts/build_portable.py`, `python -B scripts/package_windows.py --label software-main-check`, `python -B scripts/test_portable.py target/packages/software-main-check --startup`. Временный профиль, успешный запуск и загрузка libmpv. Дополнительный запуск с `SLINT_DEBUG_PERFORMANCE=refresh_lazy,console` подтвердил `skia backend software` и поверхность 24 bpp. Разовая оценка рабочего набора на экране входа при 100% через 2,5 с — 33,68 МиБ.
+- Итоговая метка с обновлённым журналом — `nami-software`. Исходники сохраняются в локальной ветке `main`, удалённый репозиторий не настроен. Архивы в `target/` не отслеживаются Git. Проверки этапа 6 перед выпуском остаются открытыми.
 
 ## Шаблон записи этапа
 - Дата, commit, этап:

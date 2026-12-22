@@ -111,12 +111,7 @@ fn window_with_temporary_jellyfin() {
     let restored = settings.account.is_some();
     let saved = settings.geometry;
     assert_eq!(restored, saved.is_some());
-    slint::BackendSelector::new()
-        .backend_name("winit".into())
-        .renderer_name("skia".into())
-        .select()
-        .unwrap();
-    let ui = AppWindow::new().unwrap();
+    let ui = create_window().unwrap();
     ui.window().set_size(slint::LogicalSize::new(1000., 700.));
     let weak = ui.as_weak();
     let timer = Timer::default();

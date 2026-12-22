@@ -9,12 +9,7 @@ use windows::Win32::{
 #[test]
 #[ignore = "interactive Windows only: snap the test window to the left half, then close"]
 fn caption_and_snap() {
-    slint::BackendSelector::new()
-        .backend_name("winit".into())
-        .renderer_name("skia".into())
-        .select()
-        .unwrap();
-    let ui = AppWindow::new().unwrap();
+    let ui = create_window().unwrap();
     ui.set_signed_in(true);
     ui.global::<Style>().set_russian(platform::russian());
     ui.window()

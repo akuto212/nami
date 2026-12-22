@@ -785,15 +785,19 @@ fn wire(ui: &AppWindow, view: &View) {
     });
 }
 
+fn create_window() -> crate::Result<AppWindow> {
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .renderer_name("skia-software".into())
+        .select()?;
+    Ok(AppWindow::new()?)
+}
+
 pub fn run() -> crate::Result<()> {
     crate::native::restrict_search()?;
     let paths = Paths::local().map_err(|_| "LocalAppData unavailable")?;
     let settings = paths.load().map_err(|_| "Cannot read settings")?;
-    slint::BackendSelector::new()
-        .backend_name("winit".into())
-        .renderer_name("skia".into())
-        .select()?;
-    let ui = AppWindow::new()?;
+    let ui = create_window()?;
     launch(ui, paths, settings, None)
 }
 fn launch(

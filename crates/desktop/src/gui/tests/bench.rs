@@ -14,12 +14,7 @@ fn performance() {
     let full = env::var("BENCH_MODE").unwrap() == "full";
     let ca = fs::read(env::var_os("LOCAL_TEST_CA").unwrap()).unwrap();
     let port = env::var("LOCAL_TEST_PORT").unwrap().parse::<u16>().unwrap();
-    slint::BackendSelector::new()
-        .backend_name("winit".into())
-        .renderer_name("skia".into())
-        .select()
-        .unwrap();
-    let ui = AppWindow::new().unwrap();
+    let ui = create_window().unwrap();
     let weak = ui.as_weak();
     let timer = Rc::new(Timer::default());
     let tick = Rc::downgrade(&timer);

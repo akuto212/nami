@@ -30,7 +30,7 @@ AUDIO_SHA = "1da3d28d5b4c68fdb9ad7ef5c70f151e1e78da07d3fdea50394d7cb38b30c475"
 INTER = "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e"
 NAME = "nami"
 APP = "nami.exe"
-PACK = "nami-0.1.0-windows-x64-audio-local"
+PACK = "nami-0.1.0-windows-x64-software-local"
 INPUTS = ROOT / "scripts/portable-inputs.json"
 
 
